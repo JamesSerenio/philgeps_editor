@@ -6,6 +6,27 @@ import { createHash } from 'node:crypto'
 import { PDFDocument } from 'pdf-lib'
 import { selectBidder } from '../src/lib/bidderAddresses.js'
 
+test('Builtech manpower fills the five requested names and positions', async () => {
+  const server = await createServer({ server: { middlewareMode: true, ws: false }, appType: 'custom' })
+  try {
+    const { fillBuiltechTable } = await server.ssrLoadModule('/src/services/pdf/builtechDataPdf.js')
+    const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const expected = ['DENNIS ROA SMITH', 'Ricaros, John Paul', 'Iver Mark Pasagde', 'Antonio P. Parane', 'Angelo D. Cabana']
+    for (const manpower of ['', 'Custom Person|Project Manager']) {
+      const document = await PDFDocument.create()
+      document.addPage([612, 792])
+      await fillBuiltechTable(document, { bidderId: 'builtech', manpower }, 'manpower')
+      const loading = getDocument({ data: await document.save(), useSystemFonts: true })
+      try {
+        const pdf = await loading.promise
+        const text = (await (await pdf.getPage(1)).getTextContent()).items.map(item => item.str).join(' ')
+        for (const name of manpower ? ['Custom Person'] : [...expected, 'Project Manager', 'Assistant Project Manager', 'Technician']) assert.ok(text.includes(name), name)
+        if (manpower) assert.ok(!text.includes('DENNIS ROA SMITH'))
+      } finally { await loading.destroy() }
+    }
+  } finally { await server.close() }
+})
+
 test('Builtech selection never inherits another bidder personal, staff or financial information', () => {
   const original = { bidderId: 'mikata', bidderName: 'MIKATA CORPORATION', submittedBy: 'MIKATA PERSON', phone: 'MIKATA PHONE', financials: { currentAssets: 999 }, manpower: 'MIKATA STAFF', slccEntries: { cctv: { government: { ownerDetails: 'MIKATA CONTRACT' } } } }
   const builtech = selectBidder(original, 'BUILTECH SOLUTIONS')

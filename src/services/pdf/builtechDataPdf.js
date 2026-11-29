@@ -3,13 +3,25 @@ import { getBidderCompany } from '../../lib/bidderAssets'
 import { generateSlccPreview } from './slccPdf'
 import { fillManotechTable } from './manotechDataPdf'
 
-// Only applicant-entered Builtech data is placed in the cleared private tables.
+const builtechManpower = [
+  'DENNIS ROA SMITH|Project Manager',
+  'Ricaros, John Paul|Assistant Project Manager',
+  'Iver Mark Pasagde|Technician',
+  'Antonio P. Parane|Technician',
+  'Angelo D. Cabana|Technician',
+].join('\n')
+
+// Builtech has its own staff roster; saved custom rosters take precedence.
 // NFCC and manpower share Manotech's layout and saved-data behavior. Ongoing-contract NONE rows
 // retain the original template formatting; Mikata history is never used.
 export async function fillBuiltechTable(document, setup, kind) {
   if (['manotech', 'MEGA_PLUTO'].includes(getBidderCompany(setup).id)) return fillManotechTable(document, setup, kind)
   if (getBidderCompany(setup).id !== 'builtech') return
-  if (kind === 'nfcc' || kind === 'manpower') return fillManotechTable(document, setup, kind)
+  if (kind === 'manpower') return fillManotechTable(document, {
+    ...setup,
+    manpower: String(setup.manpower ?? '').trim() ? setup.manpower : builtechManpower,
+  }, kind)
+  if (kind === 'nfcc') return fillManotechTable(document, setup, kind)
   const page = document.getPage(0), height = page.getHeight()
   const font = await document.embedFont(StandardFonts.TimesRoman)
   const text = (value, x, top, width, size = 10) => {
