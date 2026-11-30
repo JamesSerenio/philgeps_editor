@@ -1568,6 +1568,31 @@ async function handleGenerateAll(format = 'pdf') {
   // ===================================================
 
   function renderEditor(document) {
+    if (document.id === 'nfcc') {
+      return (
+        <div className="editor-section">
+          <label>
+            <strong>Less Value (₱)</strong>
+            <input
+              type="text"
+              inputMode="decimal"
+              aria-label="NFCC Less Value"
+              placeholder="0.00"
+              value={setup.financials?.outstandingContracts ?? setup.nfcc?.outstandingContracts ?? ''}
+              onChange={event => {
+                const amount = event.target.value
+                if (!/^[\d,]*(?:\.\d{0,2})?$/.test(amount)) return
+                changeSetup({ ...setup, financials: {
+                  ...setup.financials,
+                  outstandingContracts: amount === '' ? '0' : amount,
+                } })
+              }}
+            />
+          </label>
+          <p className="editor-context">Value of outstanding contracts. Automatically deducted from Computed NFCC.</p>
+        </div>
+      )
+    }
     // SLCC
     if (document.id === 'slcc') {
       return (

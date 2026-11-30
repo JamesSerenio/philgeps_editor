@@ -107,6 +107,16 @@ async function drawComputedNfccRow(pdfDoc, project) {
   const middle = 300.77
   const right = 521.38
 
+  // Replace the template's Less Value as well as the final computed amount.
+  if (company.id === 'mikata' && outstanding !== null) {
+    page.drawRectangle({ x: middle + 1, y: 289.77, width: right - middle - 2, height: 52, color: white })
+    const font = await pdfDoc.embedFont(StandardFonts.Helvetica)
+    const value = outstanding.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+    let size = 15.96
+    while (size > 8 && font.widthOfTextAtSize(value, size) > right - middle - 12) size -= 0.25
+    page.drawText(value, { x: right - 5.57 - font.widthOfTextAtSize(value, size), y: 320.57, font, size, color: black })
+  }
+
   const top = 288.77
   const bottom = 268.37
 
