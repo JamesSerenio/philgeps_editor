@@ -1,6 +1,6 @@
 import { resolveDocumentTemplate } from '../../lib/municipalityTemplate'
 import { getStaticDocumentPath } from '../../lib/bidderAssets'
-import { documentBidderName } from '../../lib/bidderCompanies'
+import { documentBidderName, getBidderCompany } from '../../lib/bidderCompanies'
 import { incompleteDocumentText } from '../../lib/incompleteDocument'
 import { generateTabbingPreview } from './tabbingPdf'
 import { getDeadline } from '../../lib/projectFormatters'
@@ -24,6 +24,7 @@ import * as priceSchedulePdf from './priceSchedulePdf'
 import * as summaryPdf from './summaryPdf'
 import * as bidFormPdf from './bidFormPdf'
 import * as secretarysCertificatePdf from './secretarysCertificatePdf'
+import { applyMegaplutoLetterhead } from './bidderLetterhead'
 
 // =====================================================
 // CONFIGURATION
@@ -968,6 +969,7 @@ export async function generateFullBidPackagePdf(options = {}) {
   )
 
   const temporaryUrls = []
+  const letterheadSections = []
 
   try {
     for (
@@ -1038,12 +1040,17 @@ export async function generateFullBidPackagePdf(options = {}) {
         // All other PDFs => Original dimensions
         // ---------------------------------------------
 
+        const firstPageIndex = combined.getPageCount()
         const addedPages =
           await appendDocument(
             combined,
             pdf,
             document.name
           )
+        letterheadSections.push({
+          pages: combined.getPages().slice(firstPageIndex, firstPageIndex + addedPages),
+          template: document.generate ? document.name : undefined,
+        })
 
         onProgress({ completed: index + 1, total: documents.length, message: document.name })
 
@@ -1060,6 +1067,7 @@ export async function generateFullBidPackagePdf(options = {}) {
         )
 
         const placeholder = combined.addPage([A4_WIDTH, A4_HEIGHT])
+        letterheadSections.push({ pages: [placeholder] })
         const font = await combined.embedFont(StandardFonts.Helvetica)
         let y = A4_HEIGHT - 80
         for (const [lineIndex, value] of incompleteDocumentText(document.name, index + 1, documents.length).entries()) {
@@ -1088,6 +1096,10 @@ export async function generateFullBidPackagePdf(options = {}) {
       throw new Error(
         'No PDF pages were generated.'
       )
+    }
+
+    if (getBidderCompany(setup).id === 'MEGA_PLUTO') {
+      await applyMegaplutoLetterhead(combined, setup, letterheadSections)
     }
 
     // -------------------------------------------------

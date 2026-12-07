@@ -1,7 +1,99 @@
-import { rgb, StandardFonts } from 'pdf-lib'
-import { getBidderCompany, getBidderLogo, letterheadLogoLayout } from '../../lib/bidderAssets'
+import { concatTransformationMatrix, popGraphicsState, pushGraphicsState, rgb, StandardFonts } from 'pdf-lib'
+import { fetchAsset, getBidderCompany, getBidderLogo, getLogoPath, letterheadLogoLayout } from '../../lib/bidderAssets'
 import { getDefaultBidderAddress } from '../../lib/bidderAddresses'
-import { MEGA_PLUTO_DISPLAY_NAME, normalizeBidderSetup } from '../../lib/bidderCompanies'
+import { normalizeBidderSetup } from '../../lib/bidderCompanies'
+
+const legacyHeaderDepth = new Map([
+  ['Manpower Requirements.pdf', 148],
+  ['After Sales.pdf', 109],
+  ['Warranty.pdf', 105],
+  ['TABBING.pdf', 112],
+])
+
+function openHeaderArea(page, depth, replace) {
+  const rotation = ((page.getRotation().angle % 360) + 360) % 360
+  if (!replace) {
+    // Extend the visual top without moving the original content or annotations.
+    for (const [box, setBox] of [[page.getMediaBox(), page.setMediaBox], [page.getCropBox(), page.setCropBox]]) {
+      const { x, y, width, height } = box
+      if (rotation === 90) setBox.call(page, x - depth, y, width + depth, height)
+      else if (rotation === 180) setBox.call(page, x, y - depth, width, height + depth)
+      else if (rotation === 270) setBox.call(page, x, y, width + depth, height)
+      else setBox.call(page, x, y, width, height + depth)
+    }
+  }
+
+  const { x, y, width, height } = page.getCropBox()
+  const matrix = {
+    0: [1, 0, 0, 1, x, y],
+    90: [0, 1, -1, 0, x + width, y],
+    180: [-1, 0, 0, -1, x + width, y + height],
+    270: [0, -1, 1, 0, x, y + height],
+  }[rotation]
+  page.pushOperators(pushGraphicsState(), concatTransformationMatrix(...matrix))
+  return rotation % 180 === 0 ? { width, height } : { width: height, height: width }
+}
+
+export async function applyMegaplutoLetterhead(
+  document,
+  setup,
+  sections = [{ pages: document.getPages() }],
+) {
+  const company = getBidderCompany(setup)
+  if (company.id !== 'MEGA_PLUTO') return document
+
+  const response = await fetchAsset(getLogoPath(company.id))
+  const image = await document.embedPng(await response.arrayBuffer())
+  const bold = await document.embedFont(StandardFonts.HelveticaBold)
+  const regular = await document.embedFont(StandardFonts.Helvetica)
+  const lines = [
+    { text: 'MEGAPLUTO', font: bold, size: 21, baseline: 55.5, color: rgb(0x14 / 255, 0x5b / 255, 0x45 / 255) },
+    { text: 'ELECTRICAL SUPPLY & HARDWARE MATERIALS TRADING', font: bold, size: 16.4, baseline: 73.5, color: rgb(0xb4 / 255, 0x9a / 255, 0x53 / 255) },
+    { text: 'Business Address: ' + company.address, font: regular, size: 10.5, baseline: 87.5, color: rgb(.12, .12, .12) },
+    { text: 'Email Address: ' + company.email + '   |   Mobile Number: ' + company.phone, font: regular, size: 10.5, baseline: 100, color: rgb(.12, .12, .12) },
+  ]
+  const logoHeight = 94
+  const logoWidth = logoHeight * image.width / image.height
+  const logoCenter = 66
+  const gap = 11
+  const textWidth = Math.max(...lines.map(({ text, font, size }) => font.widthOfTextAtSize(text, size)))
+  const groupWidth = logoWidth + gap + textWidth
+
+  for (const { pages, template } of sections) {
+    const legacyDepth = legacyHeaderDepth.get(template)
+    const [page, ...continuationPages] = pages
+    if (!page) continue
+
+    if (legacyDepth !== undefined) {
+      for (const continuation of continuationPages) {
+        const { width, height } = openHeaderArea(continuation, legacyDepth, true)
+        continuation.drawRectangle({ x: 0, y: height - legacyDepth, width, height: legacyDepth, color: rgb(1, 1, 1) })
+        continuation.pushOperators(popGraphicsState())
+      }
+    }
+
+    const crop = page.getCropBox()
+    const visualWidth = page.getRotation().angle % 180 === 0 ? crop.width : crop.height
+    const scale = Math.min(legacyDepth ? 1 : 1.15, visualWidth / 612)
+    const depth = legacyDepth ?? 114 * scale
+    const { width, height } = openHeaderArea(page, depth, legacyDepth !== undefined)
+    const groupX = (width - groupWidth * scale) / 2
+    const textX = groupX + (logoWidth + gap) * scale
+
+    if (legacyDepth !== undefined) {
+      page.drawRectangle({ x: 0, y: height - depth, width, height: depth, color: rgb(1, 1, 1) })
+    }
+    page.drawImage(image, {
+      x: groupX, y: height - (logoCenter + logoHeight / 2) * scale,
+      width: logoWidth * scale, height: logoHeight * scale,
+    })
+    for (const { text, font, size, baseline, color } of lines) {
+      page.drawText(text, { x: textX, y: height - baseline * scale, size: size * scale, font, color })
+    }
+    page.pushOperators(popGraphicsState())
+  }
+  return document
+}
 
 export async function applyBidderLetterhead(document, page, setup, geometry, suppliedLogo) {
   setup = normalizeBidderSetup(setup)
@@ -17,57 +109,13 @@ export async function applyBidderLetterhead(document, page, setup, geometry, sup
     page.drawText(company.name, { x: text.x, y: text.y, size, font, color: rgb(0, 0, 0) })
     return
   }
+  if (company.id === 'MEGA_PLUTO') return
+
   const logo = suppliedLogo ?? await getBidderLogo(setup)
   const image = logo.type === 'jpg' ? await document.embedJpg(logo.data) : await document.embedPng(logo.data)
   const bold = await document.embedFont(StandardFonts.TimesRomanBold)
   const italic = await document.embedFont(StandardFonts.HelveticaBoldOblique)
-  page.drawRectangle({ ...geometry.box,
-    ...(['MEGA_PLUTO'].includes(company.id) ? { width: page.getWidth() - geometry.box.x } : {}),
-    color: rgb(1, 1, 1) })
-  if (company.id === 'MEGA_PLUTO') {
-    const slot = geometry.logo
-    const layout = letterheadLogoLayout(logo, { ...slot, pageWidth: page.getWidth() })
-    page.drawImage(image, { x: layout.x, y: page.getHeight() - layout.top - layout.height, width: layout.width, height: layout.height })
-    const font = await document.embedFont(StandardFonts.HelveticaBold)
-    const regular = await document.embedFont(StandardFonts.Helvetica)
-    const width = page.getWidth() - 96
-    const gold = rgb(.68, .55, .27), green = rgb(.06, .34, .23)
-    const brand = 'Megapluto'
-    const suffix = MEGA_PLUTO_DISPLAY_NAME.slice(brand.length)
-    const maxTitleWidth = page.getWidth() - 48
-    let titleSize = 26
-    while (titleSize > 8 && font.widthOfTextAtSize(MEGA_PLUTO_DISPLAY_NAME, titleSize) > maxTitleWidth) {
-      titleSize -= 0.25
-    }
-    const x = (page.getWidth() - font.widthOfTextAtSize(MEGA_PLUTO_DISPLAY_NAME, titleSize)) / 2
-    page.drawText(brand, { x, y: page.getHeight() - 82, size: titleSize, font, color: green })
-    page.drawText(suffix, {
-      x: x + font.widthOfTextAtSize(brand, titleSize),
-      y: page.getHeight() - 82,
-      size: titleSize,
-      font,
-      color: gold,
-    })
-    let top = 97
-    for (const [label, value] of [['Business Address: ', setup.businessAddress ?? setup.companyAddress ?? company.address],
-      ['Email Address: ', setup.email || company.email], ['Mobile Number: ', setup.phone || company.phone]]) {
-      const size = 9.5, leading = 11
-      const lines = []
-      let line = ''
-      for (const word of (label + String(value ?? '')).split(/\s+/).filter(Boolean)) {
-        const next = line ? line + ' ' + word : word
-        if (line && regular.widthOfTextAtSize(next, size) > width) { lines.push(line); line = word }
-        else line = next
-      }
-      if (line) lines.push(line)
-      for (const text of lines) {
-        page.drawText(text, { x: (page.getWidth() - regular.widthOfTextAtSize(text, size)) / 2,
-          y: page.getHeight() - top, size, font: regular, color: rgb(.25, .29, .29) })
-        top += leading
-      }
-    }
-    return
-  }
+  page.drawRectangle({ ...geometry.box, color: rgb(1, 1, 1) })
   if (company.id === 'manotech') {
     const slot = geometry.logo
     const layout = letterheadLogoLayout(logo, { ...slot, top: page.getHeight() - slot.y - slot.height })

@@ -140,8 +140,8 @@ export function fitBidderLogo(logo, width, height) {
 
 export function letterheadLogoLayout(logo, slot) {
   if (logo.companyId === 'MEGA_PLUTO') {
-    const fitted = fitBidderLogo(logo, 58, 48)
-    return { ...fitted, x: ((slot.pageWidth ?? 612) - fitted.width) / 2, top: 10 }
+    const fitted = fitBidderLogo(logo, slot.width ?? 64, slot.height ?? 64)
+    return { ...fitted, x: slot.x ?? 0, top: slot.top ?? 24 }
   }
   if (logo.companyId === 'manotech') {
     const fitted = fitBidderLogo(logo, 190, slot.height)

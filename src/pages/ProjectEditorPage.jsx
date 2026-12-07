@@ -1,5 +1,5 @@
 import { assetExists, getTemplatePath } from '../lib/bidderAssets'
-import { documentBidderName, normalizeBidderSetup } from '../lib/bidderCompanies'
+import { documentBidderName, getBidderCompany, normalizeBidderSetup } from '../lib/bidderCompanies'
 import { restoreBidderVariants } from '../lib/bidderProfiles'
 import GenerateDocumentsModal from '../components/GenerateDocumentsModal'
 import { exportFilename } from '../lib/exportFilename'
@@ -8,6 +8,7 @@ import { priceScheduleIdentity, loadPriceSchedule, readPriceScheduleCache } from
 import DashboardIcon from '../components/DashboardIcon'
 
 import { useEffect, useRef, useState } from 'react'
+import { PDFDocument } from 'pdf-lib'
 import { useNavigate, useParams } from 'react-router-dom'
 import { supabase } from '../supabase'
 import { getProjectById } from '../services/projectService'
@@ -65,6 +66,7 @@ import {
 
 import useEditorPersistence from '../hooks/useEditorPersistence'
 import { createTechnicalItem } from '../lib/technicalSpecs'
+import { applyMegaplutoLetterhead } from '../services/pdf/bidderLetterhead'
 
 import {
   createInitialBidSecurityState,
@@ -792,7 +794,7 @@ const setup = baseSetup
       : null
 
   const previewKey = JSON.stringify({
-    layoutVersion: 2,
+    layoutVersion: 6,
     document: activeDocument,
     data: previewData,
   })
@@ -864,7 +866,7 @@ const setup = baseSetup
 
     Promise.resolve()
       .then(() => generator(data))
-      .then((url) => {
+      .then(async (url) => {
         if (
           typeof url !== 'string' ||
           !url
@@ -874,9 +876,23 @@ const setup = baseSetup
           )
         }
 
+        let previewUrl = url
+        if (getBidderCompany(data).id === 'MEGA_PLUTO') {
+          try {
+            const response = await fetch(url)
+            if (!response.ok) throw new Error('Unable to load generated PDF preview for the Megapluto letterhead.')
+            const document = await PDFDocument.load(await response.arrayBuffer())
+            const template = projectDocuments.find(entry => entry.id === documentId)?.template
+            await applyMegaplutoLetterhead(document, data, [{ pages: document.getPages(), template }])
+            previewUrl = URL.createObjectURL(new Blob([await document.save()], { type: 'application/pdf' }))
+          } finally {
+            if (url.startsWith('blob:')) URL.revokeObjectURL(url)
+          }
+        }
+
         if (cancelled) {
-          if (url.startsWith('blob:')) {
-            URL.revokeObjectURL(url)
+          if (previewUrl.startsWith('blob:')) {
+            URL.revokeObjectURL(previewUrl)
           }
 
           return
@@ -885,12 +901,12 @@ const setup = baseSetup
         const oldUrl =
           previewUrlsRef.current[documentId]
 
-        previewUrlsRef.current[documentId] = url
+        previewUrlsRef.current[documentId] = previewUrl
 
         setPreviews((previous) => ({
           ...previous,
           [documentId]: {
-            url,
+            url: previewUrl,
             key: previewKey,
           },
         }))
@@ -1250,7 +1266,7 @@ function changeSetup(value) {
 
 
 const exportDocumentCount = getBidPackageDocuments({ setup: setup ?? { referenceNumber: id }, omnibus, bidSecurity }).length
-const exportContentKey = JSON.stringify({ layoutVersion: 2, closingDate: project?.closing_date ?? project?.closingDate, setup, technical, schedule: scheduleItems, bidSecurity, omnibus, priceValues })
+const exportContentKey = JSON.stringify({ layoutVersion: 6, closingDate: project?.closing_date ?? project?.closingDate, setup, technical, schedule: scheduleItems, bidSecurity, omnibus, priceValues })
 
 
 async function handleGenerateAll(format = 'pdf') {
