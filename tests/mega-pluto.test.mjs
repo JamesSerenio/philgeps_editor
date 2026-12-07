@@ -3,6 +3,7 @@ import fs from 'node:fs'
 import { createHash } from 'node:crypto'
 import { after, test } from 'node:test'
 import { createServer } from 'vite'
+import { PDFDocument } from 'pdf-lib'
 import { selectBidder } from '../src/lib/bidderAddresses.js'
 import { documentBidderName, normalizeBidderSetup, MEGA_PLUTO_DISPLAY_NAME } from '../src/lib/bidderCompanies.js'
 import { restoreBidderVariants } from '../src/lib/bidderProfiles.js'
@@ -10,6 +11,32 @@ const server = await createServer({ server: { middlewareMode: true, ws: false },
 after(() => server.close())
 const assets = await server.ssrLoadModule('/src/lib/bidderAssets.js')
 const hash = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
+
+test('Mega Pluto manpower defaults to the Mikata roster and honors saved entries', async () => {
+  const { fillBuiltechTable } = await server.ssrLoadModule('/src/services/pdf/builtechDataPdf.js')
+  const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+  const roster = [
+    'Engr. Patrick June Y. Dedel', 'Project Manager',
+    'Patrick Marco P. Dedel', 'Assistant Project Manager',
+    'Chrisostomo Alesna', 'Technician',
+    'Estiban Alesna', 'Technician',
+    'Jay Are Hablos', 'Technician',
+  ]
+  for (const manpower of [undefined, 'Custom Person|Custom Position']) {
+    const document = await PDFDocument.create()
+    document.addPage([612, 792])
+    await fillBuiltechTable(document, { bidderId: 'mega-pluto', manpower }, 'manpower')
+    const loading = getDocument({ data: await document.save(), useSystemFonts: true })
+    try {
+      const pdf = await loading.promise
+      const { items } = await (await pdf.getPage(1)).getTextContent()
+      const staff = items.filter(item => item.str.trim() && item.transform[4] >= 142 && item.transform[5] <= 465)
+      assert.deepEqual(staff.map(item => item.str), manpower ? ['Custom Person', 'Custom Position'] : roster)
+    } finally {
+      await loading.destroy()
+    }
+  }
+})
 
 test('all 22 independent Mega Pluto templates preserve source geometry and hashes', () => {
   const audit = JSON.parse(fs.readFileSync('docs/mega-pluto-template-conversion.json', 'utf8'))

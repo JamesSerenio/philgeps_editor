@@ -11,16 +11,26 @@ const builtechManpower = [
   'Angelo D. Cabana|Technician',
 ].join('\n')
 
+const megaPlutoManpower = [
+  'Engr. Patrick June Y. Dedel|Project Manager',
+  'Patrick Marco P. Dedel|Assistant Project Manager',
+  'Chrisostomo Alesna|Technician',
+  'Estiban Alesna|Technician',
+  'Jay Are Hablos|Technician',
+].join('\n')
+
 // Builtech has its own staff roster; saved custom rosters take precedence.
 // NFCC and manpower share Manotech's layout and saved-data behavior. Ongoing-contract NONE rows
 // retain the original template formatting; Mikata history is never used.
 export async function fillBuiltechTable(document, setup, kind) {
-  if (['manotech', 'MEGA_PLUTO'].includes(getBidderCompany(setup).id)) return fillManotechTable(document, setup, kind)
-  if (getBidderCompany(setup).id !== 'builtech') return
-  if (kind === 'manpower') return fillManotechTable(document, {
+  const companyId = getBidderCompany(setup).id
+  if (kind === 'manpower' && ['builtech', 'MEGA_PLUTO'].includes(companyId)) return fillManotechTable(document, {
     ...setup,
-    manpower: String(setup.manpower ?? '').trim() ? setup.manpower : builtechManpower,
+    manpower: String(setup.manpower ?? '').trim() ||
+      (companyId === 'MEGA_PLUTO' ? megaPlutoManpower : builtechManpower),
   }, kind)
+  if (['manotech', 'MEGA_PLUTO'].includes(companyId)) return fillManotechTable(document, setup, kind)
+  if (companyId !== 'builtech') return
   if (kind === 'nfcc') return fillManotechTable(document, setup, kind)
   const page = document.getPage(0), height = page.getHeight()
   const font = await document.embedFont(StandardFonts.TimesRoman)
