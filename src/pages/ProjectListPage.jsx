@@ -7,6 +7,7 @@ import DashboardIcon from '../components/DashboardIcon'
 
 export default function ProjectListPage() {
   const [search, setSearch] = useState('')
+  const [showDone, setShowDone] = useState(false)
   const [now, setNow] = useState(() => Date.now())
 
   useEffect(() => {
@@ -96,13 +97,17 @@ export default function ProjectListPage() {
     }
   }, [])
   const query = search.trim().toLowerCase()
-  const activeProjects = projects.filter(project => !isBiddingProjectClosed(project, now))
-  const visibleProjects = activeProjects.filter((project) => [
+  const matchingProjects = projects.filter((project) => [
+    project.is_manual && 'blank project',
     project.title, project.project_title, project.projectTitle,
     project.reference_number, project.reference_no, project.referenceNumber,
     project.procuring_entity, project.entity, project.lgu,
     project.classification, project.area_of_delivery,
-  ].some((value) => String(value ?? '').toLowerCase().includes(query)))
+  ].some((value) => String(value || '').toLowerCase().includes(query)))
+  const doneProjects = matchingProjects.filter(project => isBiddingProjectClosed(project, now))
+  const activeProjects = matchingProjects.filter(project => !isBiddingProjectClosed(project, now))
+  const visibleProjects = showDone ? doneProjects : activeProjects
+  const searchLabel = showDone ? 'Search Done projects' : 'Search projects for preparation'
 
   return (
     <div className="app">
@@ -116,20 +121,24 @@ export default function ProjectListPage() {
         </div>
       </header>
       <main className="project-content" aria-busy={loading}>
-        <section className="search-panel" aria-labelledby="search-title">
-          <h2 id="search-title">Search Bidding Documents</h2>
-          <p>Search selected projects by title, LGU, reference number, or procuring entity.</p>
-          <div className="search-field"><DashboardIcon name="search" /><input type="search" aria-label="Search bidding document projects" placeholder="Search project title, LGU, reference no., procuring entity…" value={search} onChange={(event) => setSearch(event.target.value)} /></div>
+        <div className="results-summary project-list-filters" role="group" aria-label="Project status">
+          <button type="button" className="button-secondary" aria-pressed={!showDone} onClick={() => setShowDone(false)}>For Preparation ({activeProjects.length})</button>
+          <button type="button" className="button-secondary" aria-pressed={showDone} onClick={() => setShowDone(true)}>Done ({doneProjects.length})</button>
+        </div>
+        <div className="section-heading"><div><h2>{showDone ? 'Done projects' : 'Projects for preparation'}</h2></div><span>All times in Philippine time</span></div>
+        <section className="search-panel" role="search" aria-labelledby="project-search-label">
+          <label id="project-search-label" htmlFor="project-search">{searchLabel}</label>
+          <div className="search-field">
+            <DashboardIcon name="search" />
+            <input id="project-search" type="search" placeholder="Project title, LGU, reference no., or procuring entity…" value={search} onChange={(event) => setSearch(event.target.value)} />
+          </div>
         </section>
         {loading && <div className="message" role="status">Loading projects…</div>}
         {error && <div className="error" role="alert">{error}</div>}
-        {!loading && !error && <p className="results-summary" role="status">Showing <span>Bidding Documents</span> {visibleProjects.length} {visibleProjects.length === 1 ? 'result' : 'results'}</p>}
-        <div className="section-heading"><div><h2>Projects for preparation</h2><p>Prepare bidding documents for your selected projects</p></div><span>All times in Philippine time</span></div>
-        {!loading && !error && activeProjects.length === 0 && <div className="message bidding-empty" role="status"><h2>No open projects for bidding document preparation.</h2><p>Select an open project using the thumbs-up button in the PhilGEPS monitoring app. Closed projects are hidden; their saved documents are retained.</p></div>}
-        {!loading && !error && activeProjects.length > 0 && visibleProjects.length === 0 && <div className="message">No projects match “{search}”. Try another title, reference number, or location.</div>}
+        {!loading && !error && visibleProjects.length === 0 && <div className="message" role="status">{query ? `No projects match “${search}” in this list.` : showDone ? 'No closed projects yet.' : 'No open projects for bidding document preparation.'}</div>}
         <div className="project-grid">
           {visibleProjects.map((project) => (
-            <ProjectCard key={project.id} project={project} now={now} onOpenEditor={(projectId) => navigate(`/project/${projectId}`)} />
+            <ProjectCard key={project.id} project={project} now={now} done={showDone} onOpenEditor={(projectId) => navigate(`/project/${projectId}`)} />
           ))}
         </div>
       </main>

@@ -2,12 +2,12 @@ import DashboardIcon from './DashboardIcon'
 import { firstProjectText } from '../lib/projectMetadata'
 import { getDeadline, getTimeRemaining, formatDateTime, formatPeso } from '../lib/projectFormatters'
 
-export default function ProjectCard({ project, onOpenEditor, now }) {
-  const title = firstProjectText(project,['title','project_title','projectTitle'],'Untitled Project')
+export default function ProjectCard({ project, onOpenEditor, now, done }) {
+  const title = firstProjectText(project,['title','project_title','projectTitle'],project.is_manual ? 'Untitled Blank Project' : 'Untitled Project')
   const reference = firstProjectText(project,['reference_number','reference_no','referenceNumber'],'—')
   const entity = firstProjectText(project,['procuring_entity','procuringEntity','entity'],'—')
   const deadline = getDeadline(project)
-  const countdown = getTimeRemaining(deadline, now)
+  const countdown = done ? 'Closed' : getTimeRemaining(deadline, now)
   const tags = [
     { label: 'Municipality / LGU', value: firstProjectText(project,['lgu','municipality']), icon: 'folder', style: 'lgu-chip' },
     { label: 'Procurement category', value: project.classification, icon: null },
@@ -15,7 +15,7 @@ export default function ProjectCard({ project, onOpenEditor, now }) {
   ].filter((tag) => tag.value && String(tag.value).trim())
   return (
     <article className="project-card">
-      <div className="card-badges"><span className="badge">BIDDING DOC</span><span className={`deadline-badge ${countdown === 'Expired' ? 'expired' : ''}`}><DashboardIcon name="clock" />{countdown}</span></div>
+      <div className="card-badges"><span className="badge">{project.is_manual ? 'BLANK PROJECT' : 'BIDDING DOC'}</span><span className={`deadline-badge ${done ? 'expired' : ''}`}><DashboardIcon name="clock" />{countdown}</span></div>
       <h2>{title}</h2>
       <p className="project-entity">{entity}</p>
       {tags.length > 0 && <div className="project-tags">{tags.map((tag) => <span className={`project-chip ${tag.style || ''}`} key={tag.label} title={tag.label}>{tag.icon && <DashboardIcon name={tag.icon} />}{tag.value}</span>)}</div>}

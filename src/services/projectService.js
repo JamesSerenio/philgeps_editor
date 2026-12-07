@@ -9,7 +9,7 @@ export function getBiddingProjects() {
   return supabase
     .from('philgeps_posts')
     .select('*')
-    .eq('is_bidding_doc', true)
+    .or('is_bidding_doc.eq.true,is_manual.eq.true')
     .order('created_at', {
       ascending: false,
     })
