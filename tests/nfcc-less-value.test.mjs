@@ -25,5 +25,22 @@ test('NFCC Less Value updates the visible deduction and subtracts from computed 
         assert.ok(text.includes(Number(less.replaceAll(',', '')).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 })))
       } finally { URL.revokeObjectURL(url) }
     }
+    for (const [less, displayed, computed] of [
+      [undefined, '0.00', '9,110,805.00'],
+      ['1,000.50', '1,000.50', '9,109,804.50'],
+    ]) {
+      const url = await generateNfccPreview({
+        bidderId: 'mega-pluto', projectTitle: 'TEST PROJECT', referenceNumber: 'TEST',
+        financials: { outstandingContracts: less },
+      })
+      try {
+        const fragments = (await readPdfLayout(url, 'NFCC')).flatMap(page => page.fragments.map(part => part.str))
+        for (const amount of ['1,107,562.00', '500,175.00', '607,387.00', '9,110,805.00', displayed]) {
+          assert.ok(fragments.includes(amount), amount)
+        }
+        const finalRow = fragments.lastIndexOf('Computed NFCC')
+        assert.equal(fragments[finalRow + 1], computed)
+      } finally { URL.revokeObjectURL(url) }
+    }
   } finally { globalThis.fetch = originalFetch; await server.close() }
 })

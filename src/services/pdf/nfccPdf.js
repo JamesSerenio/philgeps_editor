@@ -9,7 +9,7 @@ import {
 import { fillBuiltechTable } from './builtechDataPdf'
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
 import { formatLongDate } from '../../lib/documentSetup'
-import { nfccDefaults } from '../../lib/nfccDefaults'
+import { megaPlutoNfccDefaults, nfccDefaults } from '../../lib/nfccDefaults'
 import { clean } from './pdfHelpers'
 
 // ==========================================
@@ -200,6 +200,15 @@ async function drawComputedNfccRow(pdfDoc, project) {
 // ==========================================
 
 export async function generateNfccPreview(project) {
+  if (getBidderCompany(project).id === 'MEGA_PLUTO') {
+    const financials = { ...project.financials }
+    for (const [key, fallback] of Object.entries(megaPlutoNfccDefaults)) {
+      const amount = financials[key] ?? project.nfcc?.[key]
+      financials[key] = String(amount ?? '').trim() ? amount : fallback
+    }
+    project = { ...project, financials }
+  }
+
   const response = await fetchAsset(
     getTemplatePath('NFCC_Template.pdf', project)
   )
