@@ -6,7 +6,7 @@ export const nfccDefaults = {
 }
 
 export const megaPlutoNfccDefaults = {
-  currentAssets: 1107562,
-  currentLiabilities: 500175,
+  currentAssets: 907840,
+  currentLiabilities: 175,
   outstandingContracts: 0,
 }

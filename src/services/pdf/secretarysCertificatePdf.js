@@ -1,4 +1,6 @@
 import { secretaryDefaults } from '../../lib/secretaryDefaults'
+import { fetchAsset, getBidderCompany, getTemplatePath } from '../../lib/bidderAssets'
+import { specialPowerOfAttorneyFilename } from '../../lib/projectDocuments'
 import {
   PDFDocument,
   StandardFonts,
@@ -161,6 +163,12 @@ function ordinalDate(date) {
 export async function generateSecretaryCertificatePreview(
   setup = {}
 ) {
+  if (getBidderCompany(setup).id === 'MEGA_PLUTO') {
+    const response = await fetchAsset(getTemplatePath(specialPowerOfAttorneyFilename, setup))
+    if (!response.ok) throw new Error('Unable to load Special Power of Attorney.pdf')
+    return URL.createObjectURL(new Blob([await response.arrayBuffer()], { type: 'application/pdf' }))
+  }
+
   const formDate = parseDate(setup.date)
 
   // Draft default: 3 days before document date.

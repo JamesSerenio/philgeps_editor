@@ -20,6 +20,8 @@ if __name__ == '__main__':
     args = parser.parse_args()
     audit = []
     for source in sorted(conversion.SOURCE.rglob('*.pdf')):
+        if 'SECRETARY' in source.name and 'CERTIFICATE' in source.name:
+            continue  # Mega Pluto uses its supplied Special Power of Attorney.
         relative = source.relative_to(conversion.SOURCE)
         target = DEST / relative.parent / source.name.replace('MIKATA CORPORATION - ', 'Megapluto Electrical Supply & Hardware Materials Trading - ', 1)
         if target.exists():

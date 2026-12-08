@@ -4,6 +4,9 @@ import { createHash } from 'node:crypto'
 import { after, test } from 'node:test'
 import { createServer } from 'vite'
 import { PDFDocument } from 'pdf-lib'
+import { Document, Packer } from 'docx'
+import { pathToFileURL } from 'node:url'
+import path from 'node:path'
 import { selectBidder } from '../src/lib/bidderAddresses.js'
 import { documentBidderName, normalizeBidderSetup, MEGA_PLUTO_DISPLAY_NAME } from '../src/lib/bidderCompanies.js'
 import { restoreBidderVariants } from '../src/lib/bidderProfiles.js'
@@ -38,9 +41,9 @@ test('Mega Pluto manpower defaults to the Mikata roster and honors saved entries
   }
 })
 
-test('all 22 independent Mega Pluto templates preserve source geometry and hashes', () => {
+test('all 21 converted Mega Pluto templates preserve source geometry and hashes', () => {
   const audit = JSON.parse(fs.readFileSync('docs/mega-pluto-template-conversion.json', 'utf8'))
-  assert.equal(audit.length, 22)
+  assert.equal(audit.length, 21)
   for (const entry of audit) {
     assert.equal(hash(entry.source), entry.sourceSha256)
     assert.equal(hash(entry.output), entry.sha256)
@@ -105,14 +108,58 @@ test('Mega Pluto profile, legal name, custom address and variants survive compan
   assert.equal(selectBidder(own, 'MIKATA CORPORATION').submittedBy, 'OTHER PERSON')
 })
 
-test('Mega Pluto has no sample contracts, validates setup and preserves document order', async () => {
+test('Mega Pluto has no sample contracts and uses its supplied SPA in section 20', async () => {
   const { getSlccEntry } = await server.ssrLoadModule('/src/services/pdf/slccPdf.js')
   assert.deepEqual(getSlccEntry({ bidderId: 'mega-pluto' }), {})
-  const { generateSecretaryCertificatePreview } = await server.ssrLoadModule('/src/services/pdf/secretarysCertificatePdf.js')
-  await assert.rejects(generateSecretaryCertificatePreview({ bidderId: 'mega-pluto', date: '2026-10-24' }), /Please complete Document Setup/)
   const { getBidPackageDocuments } = await server.ssrLoadModule('/src/services/pdf/fullBidPackagePdf.js')
   for (const omnibusVariant of ['old_default', 'initao_lgu']) {
-    const names = bidderId => getBidPackageDocuments({ setup: { bidderId, referenceNumber: 'TEST' }, omnibusVariant }).filter(d => d.wordSection !== 'slccSupporting').map(d => [d.name, d.wordSection])
-    assert.deepEqual(names('mega-pluto'), names('mikata'))
+    const entries = bidderId => getBidPackageDocuments({ setup: { bidderId, referenceNumber: 'TEST' }, omnibusVariant }).filter(d => d.wordSection !== 'slccSupporting')
+    const mikata = entries('mikata')
+    const megaPluto = entries('mega-pluto')
+    assert.equal(megaPluto.find(d => d.wordSection === 20).name, 'Special Power of Attorney.pdf')
+    assert.equal(mikata.find(d => d.wordSection === 20).name, "SECRETARY'S CERTIFICATE.pdf")
+    const names = documents => documents.filter(d => d.wordSection !== 20).map(d => [d.name, d.wordSection])
+    assert.deepEqual(names(megaPluto), names(mikata))
+  }
+  const { applyMegaplutoLetterhead } = await server.ssrLoadModule('/src/services/pdf/bidderLetterhead.js')
+  const setup = { bidderId: 'mega-pluto' }
+  const entry = getBidPackageDocuments({ setup }).find(d => d.wordSection === 20)
+  const originalFetch = globalThis.fetch
+  const originalImage = globalThis.Image
+  globalThis.fetch = async (url, options) => typeof url === 'string' && /^\/(pdf|images)\//.test(url)
+    ? new Response(fs.readFileSync('public' + decodeURIComponent(url.split('?')[0])))
+    : originalFetch(url, options)
+  let url
+  try {
+    url = await entry.generate()
+    const bytes = Buffer.from(await (await fetch(url)).arrayBuffer())
+    const template = assets.getTemplatePath(entry.name, setup)
+    assert.deepEqual(bytes, fs.readFileSync('public' + decodeURIComponent(template)))
+    const pdf = await PDFDocument.load(bytes)
+    const originalHeight = pdf.getPage(0).getHeight()
+    await applyMegaplutoLetterhead(pdf, setup)
+    assert.equal(pdf.getPageCount(), 2)
+    assert.ok(pdf.getPage(0).getHeight() > originalHeight)
+    assert.equal(pdf.getPage(1).getHeight(), originalHeight)
+
+    const logo = fs.readFileSync('public' + decodeURIComponent(assets.getLogoPath(setup)))
+    globalThis.Image = class {
+      set src(_) {
+        this.naturalWidth = logo.readUInt32BE(16)
+        this.naturalHeight = logo.readUInt32BE(20)
+        this.onload()
+      }
+    }
+    await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const { secretarysCertificateWord } = await server.ssrLoadModule('/src/services/word/secretarysCertificateWord.js')
+    const { GlobalWorkerOptions } = await import('pdfjs-dist')
+    GlobalWorkerOptions.workerSrc = pathToFileURL(path.resolve('node_modules/pdfjs-dist/build/pdf.worker.min.mjs')).href
+    const sections = await secretarysCertificateWord({ setup, document: entry })
+    assert.equal(sections.length, 2)
+    assert.ok((await Packer.toBuffer(new Document({ sections }))).length > 1000)
+  } finally {
+    globalThis.fetch = originalFetch
+    globalThis.Image = originalImage
+    if (url) URL.revokeObjectURL(url)
   }
 })

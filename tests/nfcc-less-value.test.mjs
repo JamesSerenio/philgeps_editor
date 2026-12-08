@@ -26,8 +26,8 @@ test('NFCC Less Value updates the visible deduction and subtracts from computed 
       } finally { URL.revokeObjectURL(url) }
     }
     for (const [less, displayed, computed] of [
-      [undefined, '0.00', '9,110,805.00'],
-      ['1,000.50', '1,000.50', '9,109,804.50'],
+      [undefined, '0.00', '13,614,975.00'],
+      ['1,000.50', '1,000.50', '13,613,974.50'],
     ]) {
       const url = await generateNfccPreview({
         bidderId: 'mega-pluto', projectTitle: 'TEST PROJECT', referenceNumber: 'TEST',
@@ -35,7 +35,7 @@ test('NFCC Less Value updates the visible deduction and subtracts from computed 
       })
       try {
         const fragments = (await readPdfLayout(url, 'NFCC')).flatMap(page => page.fragments.map(part => part.str))
-        for (const amount of ['1,107,562.00', '500,175.00', '607,387.00', '9,110,805.00', displayed]) {
+        for (const amount of ['907,840.00', '175.00', '907,665.00', '13,614,975.00', displayed]) {
           assert.ok(fragments.includes(amount), amount)
         }
         const finalRow = fragments.lastIndexOf('Computed NFCC')

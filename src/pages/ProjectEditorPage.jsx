@@ -81,7 +81,7 @@ import {
   setupProject,
 } from '../lib/documentSetup'
 
-import { projectDocuments } from '../lib/projectDocuments'
+import { authorizationDocumentTitle, projectDocuments } from '../lib/projectDocuments'
 
 import ProjectSidebar from '../components/ProjectSidebar'
 import DocumentSetup from '../components/DocumentSetup'
@@ -1066,7 +1066,9 @@ const setup = baseSetup
   // SELECTED DOCUMENT
   // ===================================================
 
-  const selected = projectDocuments.find(
+  const authorizationTitle = authorizationDocumentTitle(setup)
+  const documents = projectDocuments.map(doc => doc.id === SECRETARY_ID ? { ...doc, title: authorizationTitle } : doc)
+  const selected = documents.find(
     (doc) => doc.id === activeDocument
   )
 
@@ -1901,6 +1903,7 @@ async function handleGenerateAll(format = 'pdf') {
       <div className="pdf-editor-body">
         <button type="button" className="sidebar-backdrop" tabIndex={-1} aria-label="Close document drawer" aria-hidden={!panelOpen || responsiveMode !== 'mobile'} onClick={closePanel} />
         <ProjectSidebar
+          documents={documents}
           hidden={compactLayout && !panelOpen}
           onShowPreview={closePanel}
           activeDocument={activeDocument}
@@ -2094,9 +2097,9 @@ async function handleGenerateAll(format = 'pdf') {
                     <p>
                       <a
                         href={preview}
-                        download={`Secretarys_Certificate_${setup.referenceNumber || 'document'}.pdf`}
+                        download={`${getBidderCompany(setup).id === 'MEGA_PLUTO' ? 'Special_Power_of_Attorney' : 'Secretarys_Certificate'}_${setup.referenceNumber || 'document'}.pdf`}
                       >
-                        Download Updated Secretary's Certificate PDF
+                        {authorizationTitle === 'Special Power of Attorney' ? 'Download Special Power of Attorney PDF' : "Download Updated Secretary's Certificate PDF"}
                       </a>
                     </p>
                   )}

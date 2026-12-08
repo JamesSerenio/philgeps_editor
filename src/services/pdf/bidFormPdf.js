@@ -1,5 +1,6 @@
 import { hasReferenceNumber } from '../../lib/referenceNumber'
 import { getTemplatePath, fetchAsset } from '../../lib/bidderAssets'
+import { getBidderCompany } from '../../lib/bidderCompanies'
 
 import {
   PDFDocument,
@@ -323,6 +324,7 @@ function drawAmount(
 function drawAuthorization(
   page,
   bid,
+  certificate,
   regular,
   emphasis,
 ) {
@@ -335,9 +337,6 @@ function drawAuthorization(
 
   const tail =
     'as evidenced by the attached'
-
-  const certificate =
-    "Secretary's Certificate."
 
   const space = {
     text: ' ',
@@ -678,6 +677,9 @@ export async function generateBidFormPreview(
   drawAuthorization(
     page1,
     bid,
+    getBidderCompany(data).id === 'MEGA_PLUTO'
+      ? 'Special Power of Attorney.'
+      : "Secretary's Certificate.",
     regular,
     boldItalic,
   )

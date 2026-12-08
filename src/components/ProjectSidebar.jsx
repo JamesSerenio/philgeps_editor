@@ -6,6 +6,7 @@ export default function ProjectSidebar({
   onShowPreview,
   hidden = false,
   activeDocument,
+  documents = projectDocuments,
   onSelectDocument,
   sectionStatuses = {},
   renderEditor,
@@ -53,11 +54,11 @@ export default function ProjectSidebar({
       {children}
 
       <h2 className="components-heading">
-        Document Components <span className="component-count">{projectDocuments.length}</span>
+        Document Components <span className="component-count">{documents.length}</span>
       </h2>
 
       {/* ALL EXISTING DOCUMENT COMPONENTS */}
-      {projectDocuments.map((document) => {
+      {documents.map((document) => {
         const open = activeDocument === document.id
 
         const status = document.section

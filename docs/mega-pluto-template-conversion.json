@@ -91,13 +91,6 @@
     "pages": 1
   },
   {
-    "source": "public/pdf/templates/MIKATA_CORPORATION/MIKATA CORPORATION - SECRETARY\u2019S CERTIFICATE .pdf",
-    "output": "public/pdf/templates/MEGA_PLUTO/Megapluto Electrical Supply & Hardware Materials Trading - SECRETARY\u2019S CERTIFICATE .pdf",
-    "sourceSha256": "6cbaadf770c98fd786b134f8a1f468a3b4ec0fd7d16cd1bd8bf75657b7610339",
-    "sha256": "1576aff12f4e86662fb25310628639e7290c138fd8cddde83a5f8ba2b7d473c6",
-    "pages": 2
-  },
-  {
     "source": "public/pdf/templates/MIKATA_CORPORATION/MIKATA CORPORATION - SLCC_table_cctv.pdf",
     "output": "public/pdf/templates/MEGA_PLUTO/Megapluto Electrical Supply & Hardware Materials Trading - SLCC_table_cctv.pdf",
     "sourceSha256": "4819f6bb1ede31fdeaa6b8db48059b47a1daa5fce4724a4f12757edc7108278e",

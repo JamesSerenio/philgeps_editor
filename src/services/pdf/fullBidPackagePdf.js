@@ -1,6 +1,7 @@
 import { resolveDocumentTemplate } from '../../lib/municipalityTemplate'
 import { getStaticDocumentPath } from '../../lib/bidderAssets'
 import { documentBidderName, getBidderCompany } from '../../lib/bidderCompanies'
+import { specialPowerOfAttorneyFilename } from '../../lib/projectDocuments'
 import { incompleteDocumentText } from '../../lib/incompleteDocument'
 import { generateTabbingPreview } from './tabbingPdf'
 import { getDeadline } from '../../lib/projectFormatters'
@@ -787,7 +788,7 @@ function buildDocumentOrder({
 
     // 20
     generatedDocument(
-      "SECRETARY'S CERTIFICATE.pdf",
+      getBidderCompany(common).id === 'MEGA_PLUTO' ? specialPowerOfAttorneyFilename : "SECRETARY'S CERTIFICATE.pdf",
       [
         [
           secretarysCertificatePdf,

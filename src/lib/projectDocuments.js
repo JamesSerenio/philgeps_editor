@@ -1,3 +1,5 @@
+import { getBidderCompany } from './bidderCompanies'
+
 export const projectDocuments = [
   {
     id: 'contents',
@@ -78,3 +80,10 @@ export const projectDocuments = [
 },
 
 ]
+export const specialPowerOfAttorneyFilename = 'Special Power of Attorney.pdf'
+
+export function authorizationDocumentTitle(setup) {
+  return getBidderCompany(setup).id === 'MEGA_PLUTO'
+    ? 'Special Power of Attorney'
+    : "SECRETARY'S CERTIFICATE"
+}

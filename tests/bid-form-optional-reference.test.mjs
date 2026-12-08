@@ -16,6 +16,7 @@ test('Bid Form PDF and Word generate with a blank reference and still validate o
   try {
     const { generateBidFormPreview } = await server.ssrLoadModule('/src/services/pdf/bidFormPdf.js')
     const { bidFormWord } = await server.ssrLoadModule('/src/services/word/bidFormWord.js')
+    const { readPdfLayout } = await server.ssrLoadModule('/src/services/word/pdfLayout.js')
     const { GlobalWorkerOptions } = await import('pdfjs-dist')
     GlobalWorkerOptions.workerSrc = pathToFileURL(path.resolve('node_modules/pdfjs-dist/build/pdf.worker.min.mjs')).href
     const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
@@ -23,6 +24,23 @@ test('Bid Form PDF and Word generate with a blank reference and still validate o
       projectTitle: 'Supply of radio equipment', submittedBy: 'TEST REPRESENTATIVE', designation: 'Authorized Representative', date: '2026-11-26' }
     const technical = [{ id: 'radio', qty: '2', unit: 'pcs', specificationLines: [{ text: 'Radio' }] }]
     const priceValues = { radio: { price: '1000' } }
+    for (const [bidderId, bidderName, certificate] of [
+      ['MEGA_PLUTO', 'Megapluto Electrical Supply & Hardware Materials Trading', 'Special Power of Attorney.'],
+      ['mikata', 'MIKATA CORPORATION', "Secretary's Certificate."],
+    ]) {
+      const url = await generateBidFormPreview({
+        ...setup, bidderId, bidderName, submittedBy: 'MARLJONE BLAIRE B. TINGTING',
+        referenceNumber: 'TEST-REF-123', items: technical, priceValues,
+      })
+      try {
+        const [page] = await readPdfLayout(url, 'Bid Form')
+        const authorization = page.fragments
+          .filter(part => part.y >= 650 && part.y <= 684)
+          .map(part => part.str)
+          .join(' ')
+        assert.ok(authorization.includes(certificate), authorization)
+      } finally { URL.revokeObjectURL(url) }
+    }
     for (const referenceNumber of ['', undefined, 'TEST-REF-123']) {
       const data = { ...setup, referenceNumber, items: technical, priceValues }
       const url = await generateBidFormPreview(data)
