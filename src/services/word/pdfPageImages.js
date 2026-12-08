@@ -1,5 +1,6 @@
 import { GlobalWorkerOptions, getDocument } from 'pdfjs-dist'
 import workerUrl from 'pdfjs-dist/build/pdf.worker.min.mjs?url'
+import faxDecoderUrl from 'pdfjs-dist/wasm/jbig2_nowasm_fallback.js?url&no-inline'
 import { AlignmentType, ImageRun, Paragraph, SectionType } from 'docx'
 import { sectionMarker } from './wordHelpers'
 
@@ -13,7 +14,8 @@ export async function pdfPageImages(source, name, number, onPage = () => {}) {
   if (!response.ok) throw new Error(name + ': HTTP ' + response.status)
   const data = new Uint8Array(await response.arrayBuffer())
   if (!new TextDecoder().decode(data.slice(0, 5)).startsWith('%PDF-')) throw new Error(name + ': invalid or missing PDF')
-  const task = getDocument({ data, useSystemFonts: true, useWasm: false, isEvalSupported: false, stopAtErrors: true })
+  const wasmUrl = new URL('.', new URL(faxDecoderUrl, globalThis.location.href)).href
+  const task = getDocument({ data, wasmUrl, useSystemFonts: true, useWasm: false, isEvalSupported: false, stopAtErrors: true })
   try {
     const pdf = await task.promise
     if (!pdf.numPages) throw new Error(name + ': PDF contains no pages')

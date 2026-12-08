@@ -52,7 +52,9 @@ test('all 21 converted Mega Pluto templates preserve source geometry and hashes'
   }
   assert.ok(assets.getLogoPath('mega-pluto').endsWith('/MEGA_PLUTO-logo-transparent.png'))
   assert.throws(() => assets.getTemplatePath('missing.pdf', 'mega-pluto'), /Missing Megapluto Electrical Supply & Hardware Materials Trading template/)
-  assert.equal(assets.getMissingBidderAssets('mega-pluto').length, 7)
+  const missing = assets.getMissingBidderAssets('mega-pluto')
+  assert.equal(missing.length, 1)
+  assert.match(missing[0], /Permit/)
 })
 
 test('legacy company identifiers, profiles, addresses, variants and certificate ownership migrate without data loss', () => {
@@ -118,7 +120,9 @@ test('Mega Pluto has no sample contracts and uses its supplied SPA in section 20
     const megaPluto = entries('mega-pluto')
     assert.equal(megaPluto.find(d => d.wordSection === 20).name, 'Special Power of Attorney.pdf')
     assert.equal(mikata.find(d => d.wordSection === 20).name, "SECRETARY'S CERTIFICATE.pdf")
-    const names = documents => documents.filter(d => d.wordSection !== 20).map(d => [d.name, d.wordSection])
+    assert.equal(megaPluto.find(d => d.wordSection === 2).name, 'DTI Business Name Registration.pdf')
+    assert.equal(mikata.find(d => d.wordSection === 2).name, 'SEC Registration Certificate.pdf')
+    const names = documents => documents.filter(d => ![2, 20].includes(d.wordSection)).map(d => [d.name, d.wordSection])
     assert.deepEqual(names(megaPluto), names(mikata))
   }
   const { applyMegaplutoLetterhead } = await server.ssrLoadModule('/src/services/pdf/bidderLetterhead.js')

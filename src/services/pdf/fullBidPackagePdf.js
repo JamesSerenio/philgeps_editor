@@ -229,6 +229,13 @@ function staticDocument(filename, bidder) {
   return { name: filename, path, validate: () => getStaticDocumentPath(bidder, filename) }
 }
 
+function registrationDocument(bidder) {
+  const entry = staticDocument('SEC Registration Certificate.pdf', bidder)
+  return getBidderCompany(bidder).id === 'MEGA_PLUTO' && entry.path?.startsWith('/pdf/static/')
+    ? { ...entry, name: 'DTI Business Name Registration.pdf' }
+    : entry
+}
+
 // =====================================================
 // LOAD AND VERIFY PDF
 // =====================================================
@@ -599,9 +606,7 @@ function buildDocumentOrder({
     ),
 
     // 02
-    staticForBidder(
-      'SEC Registration Certificate.pdf'
-    ),
+    registrationDocument(common),
 
     // 03
     staticForBidder(
@@ -1048,10 +1053,12 @@ export async function generateFullBidPackagePdf(options = {}) {
             pdf,
             document.name
           )
-        letterheadSections.push({
-          pages: combined.getPages().slice(firstPageIndex, firstPageIndex + addedPages),
-          template: document.generate ? document.name : undefined,
-        })
+        if (document.generate) {
+          letterheadSections.push({
+            pages: combined.getPages().slice(firstPageIndex, firstPageIndex + addedPages),
+            template: document.name,
+          })
+        }
 
         onProgress({ completed: index + 1, total: documents.length, message: document.name })
 
