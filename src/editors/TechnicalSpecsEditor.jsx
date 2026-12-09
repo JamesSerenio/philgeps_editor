@@ -843,6 +843,7 @@ export default function TechnicalSpecsEditor({
                 >
                   <textarea
                     className={line.boldRanges?.length ? 'spec-mixed-bold' : undefined}
+                    writingsuggestions="false"
                     ref={(node) => {
                       if (node) {
                         inputs.current[
