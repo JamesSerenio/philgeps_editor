@@ -12,8 +12,12 @@ const builtechManpower = [
 ].join('\n')
 
 const megaPlutoManpower = [
+  'Jane Lyza R. Cleopas|Sole Proprietor',
   'Engr. Patrick June Y. Dedel|Project Manager',
   'Patrick Marco P. Dedel|Assistant Project Manager',
+  'Carlos Rafael A. Jamilo|Liaison',
+  'Jho Ann Q. Cleopas|Liaison',
+  'James M. Serenio|Information Technologist',
   'Janmark Cleopas|Technician',
   'Aldwin Dipasupil|Technician',
   'Jose Ramos|Technician',

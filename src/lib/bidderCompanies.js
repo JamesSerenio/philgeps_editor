@@ -36,7 +36,13 @@ export function normalizeBidderSetup(setup) {
   const isMegaPluto = [setup.bidderId, setup.bidderName].some(value => [company.id, company.name, ...company.aliases].some(alias => normalize(alias) === normalize(value)))
   const result = { ...setup, ...(isMegaPluto ? { bidderId: company.id } : {}), bidderName }
   const updateAddress = value => normalize(value) === 'KIHARE, BUKIDNON, 8703' ? MEGA_PLUTO_ADDRESS : value
+  const updateDesignation = target => {
+    for (const field of ['designation', 'representativeDesignation']) {
+      if (normalize(target[field]) === 'PROPRIETOR') target[field] = 'Sole Proprietor'
+    }
+  }
   if (isMegaPluto) {
+    updateDesignation(result)
     for (const field of ['businessAddress', 'companyAddress']) {
       if (result[field] != null) result[field] = updateAddress(result[field])
     }
@@ -58,9 +64,10 @@ export function normalizeBidderSetup(setup) {
     [name, file && [company.id, company.name, ...company.aliases].some(alias => normalize(alias) === normalize(file.bidderId))
       ? { ...file, bidderId: company.id } : file]))
   if (result.certificateUploads) result.certificateUploads = migrateUploads(result.certificateUploads)
-  if (result.bidderProfiles?.[company.id]?.certificateUploads) {
+  if (result.bidderProfiles?.[company.id]) {
     result.bidderProfiles[company.id] = { ...result.bidderProfiles[company.id],
       certificateUploads: migrateUploads(result.bidderProfiles[company.id].certificateUploads) }
+    updateDesignation(result.bidderProfiles[company.id])
   }
   return result
 }

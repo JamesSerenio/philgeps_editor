@@ -7,7 +7,7 @@ import {
   useState,
 } from 'react'
 import { quantityUnitLayout, quantityUnitLayouts } from '../lib/quantityUnitLayout'
-import { mergeTechnicalItems } from '../lib/technicalSpecs'
+import { mergeTechnicalItems, specificationAlignment, specificationAlignments } from '../lib/technicalSpecs'
 
 // ==========================================
 // AVAILABLE SYMBOLS
@@ -132,6 +132,7 @@ function normalizeLine(
 
     // BOLD STATE
     bold: source.bold === true,
+    alignment: specificationAlignment(source.alignment),
   }
 }
 
@@ -679,7 +680,21 @@ export default function TechnicalSpecsEditor({
           </div>
 
           {item.mergeGroup && items[itemIndex - 1]?.mergeGroup === item.mergeGroup && <p style={{ fontSize: 11 }}>Qty, unit, compliance, and price are shared with Item {items.findIndex(source => source.mergeGroup === item.mergeGroup) + 1}.</p>}
-          {(item.mergedCompliance || item.mergeGroup && items[itemIndex - 1]?.mergeGroup !== item.mergeGroup) && <label style={labelStyle}>Statement of Compliance (shared items)
+          {!item.mergeGroup && (
+            <label style={{ ...labelStyle, display: 'flex', alignItems: 'center', gap: 6 }}>
+              <input
+                type="checkbox"
+                style={{ width: 'auto', margin: 0 }}
+                checked={item.mergedCompliance === true}
+                onChange={event => updateItem(itemIndex, {
+                  mergedCompliance: event.target.checked,
+                  sharedCompliance: item.sharedCompliance ?? item.specificationLines[0]?.compliance ?? 'COMPLY',
+                })}
+              />
+              Use one compliance for all lines
+            </label>
+          )}
+          {(item.mergeGroup ? items[itemIndex - 1]?.mergeGroup !== item.mergeGroup : item.mergedCompliance) && <label style={labelStyle}>Statement of Compliance {item.mergeGroup ? '(shared items)' : '(all lines)'}
             <input aria-label={`Item ${itemIndex + 1} shared compliance`} style={inputStyle}
               value={item.sharedCompliance ?? 'COMPLY'} onChange={event => updateItem(itemIndex, { sharedCompliance: event.target.value })} />
           </label>}
@@ -803,6 +818,7 @@ export default function TechnicalSpecsEditor({
                       paddingTop: 32,
 
                       resize: 'vertical',
+                      textAlign: line.alignment,
 
                       // BOLD IN EDITOR
                       fontWeight:
@@ -946,6 +962,15 @@ export default function TechnicalSpecsEditor({
                 >
                   ×
                 </button>
+                <label className="spec-alignment">
+                  <span aria-hidden="true" className={`spec-alignment-icon align-${line.alignment}`}><i /><i /><i /><i /></span>
+                  <select aria-label={`Text alignment for line ${lineIndex + 1}`} value={line.alignment}
+                    onChange={event => updateLine(itemIndex, lineIndex, { alignment: event.target.value })}>
+                    {specificationAlignments.map(value => (
+                      <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)}</option>
+                    ))}
+                  </select>
+                </label>
               </div>
             )
           )}

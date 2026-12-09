@@ -15,7 +15,7 @@ import {
 import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { section, sectionMarker } from './wordHelpers'
 import { complianceText } from './wordContent'
-import { groupTechnicalItems } from '../../lib/technicalSpecs'
+import { groupTechnicalItems, specificationAlignment } from '../../lib/technicalSpecs'
 import { formatBidDate } from '../../lib/bidFormData'
 import { quantityUnitLayout, quantityText, quantityColumnWidths } from '../../lib/quantityUnitLayout'
 
@@ -223,6 +223,7 @@ function segmentRows(segment, widths, layout) {
       cell(
         para(mark + fragment.lines.join('\n'), {
           bold: fragment.bold,
+          align: fragment.alignment === 'justify' ? AlignmentType.JUSTIFIED : fragment.alignment,
           before: 5,
           after: 5,
         }),
@@ -380,6 +381,7 @@ export async function technicalWord({ setup = {}, technical = [], sectionNumber 
         sourceItemNumber: row.sourceItemNumber,
         marker,
         bold: row.bold === true,
+        alignment: specificationAlignment(row.alignment),
         compliance: row.compliance == null ? 'COMPLY' : String(row.compliance),
         lines: wrap(
           text,

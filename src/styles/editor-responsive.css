@@ -22,7 +22,8 @@
   .pdf-editor-shell .premium-technical button[aria-pressed] { min-width: 44px; min-height: 36px; }
   .pdf-editor-shell .premium-technical textarea { padding-top: 46px !important; }
   .pdf-editor-shell .premium-spec-line { grid-template-columns: 44px minmax(0,1fr) 44px; }
-  .pdf-editor-shell .premium-spec-line > div { grid-column: 1 / -1; grid-row: 2; }
+  .pdf-editor-shell .premium-spec-line > div { grid-column: 1 / 3; grid-row: 2; }
+  .pdf-editor-shell .premium-spec-line > .spec-alignment { min-height: 44px; }
   .pdf-editor-shell .premium-spec-line > input { grid-column: 1 / -1; grid-row: 3; font-size: 16px !important; }
   .pdf-editor-shell .premium-spec-line > select { width: 44px !important; height: 44px !important; margin-top: 0 !important; }
   .pdf-editor-shell .premium-spec-line > button { min-width: 44px; }

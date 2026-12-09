@@ -1,3 +1,9 @@
+export const specificationAlignments = ['left', 'center', 'right', 'justify']
+
+export function specificationAlignment(value) {
+  return specificationAlignments.includes(value) ? value : 'left'
+}
+
 export function createSpecificationLine() {
   return { id: crypto.randomUUID(), text: '', compliance: 'COMPLY' }
 }

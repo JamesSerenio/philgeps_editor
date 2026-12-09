@@ -173,12 +173,24 @@ export async function generateSecretaryCertificatePreview(
     const page = pdf.getPage(0)
     const white = rgb(1, 1, 1)
     const regular = await pdf.embedFont(StandardFonts.TimesRoman)
+    const bold = await pdf.embedFont(StandardFonts.TimesRomanBold)
+    const grantorLine = 'Manolo Fortich, Bukidnon 8703, and the sole proprietor of '
+    page.drawRectangle({ x: 71, y: 621, width: 451, height: 17, color: white })
+    page.drawText(grantorLine, { x: 72.1, y: 625.3, size: 12, font: regular, color: INK })
+    page.drawText('MEGAPLUTO ELECTRICAL', {
+      x: 72.1 + regular.widthOfTextAtSize(grantorLine, 12), y: 625.3, size: 12, font: bold, color: INK,
+    })
+    const signaturePage = pdf.getPage(1)
+    const signatureTitle = 'Sole Proprietor'
+    signaturePage.drawRectangle({ x: 427, y: 671, width: 56, height: 15, color: white })
+    signaturePage.drawText(signatureTitle, {
+      x: 454.4 - regular.widthOfTextAtSize(signatureTitle, 12) / 2, y: 674.85, size: 12, font: regular, color: INK,
+    })
     page.drawRectangle({ x: 350, y: 558, width: 159, height: 17, color: white })
     if (!projectTitle) {
       page.drawRectangle({ x: 127, y: 558, width: 223, height: 17, color: white })
       page.drawText('as my attorneys-in-fact for the project and', { x: 128.4, y: 563, size: 12, font: regular, color: INK })
     } else {
-      const bold = await pdf.embedFont(StandardFonts.TimesRomanBold)
       const size = 12
       const leading = 20.28
       const left = 72.1

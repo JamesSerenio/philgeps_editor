@@ -106,5 +106,7 @@ export async function fillMegaPlutoNfcc(pdf, project) {
   moneyLine(note, deduction === 0 ? 302.5 : 315.7, 11, regular, 79.9)
   moneyLine(computation, 253.5, 11.5, regular)
   moneyLine(result, 230.7, 13.9, bold)
+  erase(265, 76, 65, 15)
+  centered('Sole Proprietor', 80.2, 10.6, regular)
   if (bodyShift) page.translateContent(0, bodyShift)
 }

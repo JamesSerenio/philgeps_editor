@@ -600,6 +600,7 @@ function normalizeItems(items) {
 
         // BOLD FROM THE EDITOR
         bold: row.bold === true,
+        alignment: specificationAlignment(row.alignment),
       }
     })
 
@@ -1049,25 +1050,24 @@ async function makePdf(
         // ==================================
 
         fragment.lines.forEach(
-          (entry, j) => {
-            draw(
-              page,
-
-              // THIS CONTROLS BOLD
-              fragment.bold
-                ? bold
-                : regular,
-
-              entry,
-
-              COL[1] + indent,
-
-              rowTop +
-                PAD +
-                j * LEADING,
-
-              10
-            )
+          ({ text, last }, j) => {
+            const font = fragment.bold ? bold : regular
+            const left = COL[1] + indent
+            const width = COL[2] - 7 - left
+            const top = rowTop + PAD + j * LEADING
+            const slack = Math.max(0, width - font.widthOfTextAtSize(text, 10))
+            const words = text.split(' ')
+            if (fragment.alignment === 'justify' && !last && words.length > 1) {
+              const gap = font.widthOfTextAtSize(' ', 10) + slack / (words.length - 1)
+              let x = left
+              for (const word of words) {
+                draw(page, font, word, x, top, 10)
+                x += font.widthOfTextAtSize(word, 10) + gap
+              }
+            } else {
+              const offset = fragment.alignment === 'right' ? slack : fragment.alignment === 'center' ? slack / 2 : 0
+              draw(page, font, text, left + offset, top, 10)
+            }
           }
         )
 
@@ -1189,20 +1189,11 @@ async function makePdf(
   for (const item of items) {
     // Use correct font while wrapping.
     for (const row of item.rows) {
-      row.lines = wrap(
-        row.text,
-
-        // BOLD AFFECTS TEXT WIDTH
-        row.bold
-          ? bold
-          : regular,
-
-        10,
-
-        COL[2] -
-          COL[1] -
-          (row.marker ? 27 : 13)
-      )
+      row.lines = pdfText(row.text).split('\n').flatMap(paragraph => {
+        const lines = wrap(paragraph, row.bold ? bold : regular, 10,
+          COL[2] - COL[1] - (row.marker ? 27 : 13))
+        return lines.map((text, index) => ({ text, last: index === lines.length - 1 }))
+      })
     }
 
     let rowIndex = 0
@@ -1274,6 +1265,7 @@ async function makePdf(
 
             // PRESERVE BOLD
             bold: row.bold,
+            alignment: row.alignment,
 
             first:
               consumed === 0,
@@ -1343,6 +1335,7 @@ async function makePdf(
 
           // BOLD EVEN ON NEXT PAGE
           bold: row.bold,
+          alignment: row.alignment,
 
           first:
             consumed === 0,
@@ -1569,4 +1562,4 @@ export async function generateTechnicalSpecsPreview(
     )
   )
 }
-import { groupTechnicalItems } from '../../lib/technicalSpecs'
+import { groupTechnicalItems, specificationAlignment } from '../../lib/technicalSpecs'

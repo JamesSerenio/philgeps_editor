@@ -36,6 +36,8 @@ test('NFCC Less Value updates the visible deduction and subtracts from computed 
       })
       try {
         const [page] = await readPdfLayout(url, 'NFCC')
+        assert.ok(page.fragments.some(part => part.str === 'Sole Proprietor'))
+        assert.ok(page.fragments.every(part => part.str !== 'Proprietor'))
         const text = page.fragments.map(part => part.str).join(' ')
         for (const amount of ['1,107,562.00', '907,840.00', '500,175.00', '175.00', '607,387.00', '907,665.00']) {
           assert.ok(text.includes(amount), amount)

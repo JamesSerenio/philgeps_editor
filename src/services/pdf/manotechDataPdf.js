@@ -50,11 +50,19 @@ export async function fillManotechTable(document, setup, kind) {
     })
   }
   if (kind === 'manpower') {
+    const people = String(setup.manpower ?? '').split('\n').filter(line => line.trim())
+    const maxRows = getBidderCompany(setup).id === 'MEGA_PLUTO' ? 9 : 5
+    if (people.length > maxRows) throw new Error(`${companyName} manpower supports up to ${maxRows} people.`)
+    const rowCount = Math.max(5, people.length)
+    const rowHeight = (447.1 - 303.7) / rowCount
+    const rowTops = rowCount === 5
+      ? [303.7, 332.4, 361.2, 389.8, 418.5, 447.1]
+      : Array.from({ length: rowCount + 1 }, (_, index) => 303.7 + index * rowHeight)
     // Remove partial rules and redraw the complete table with consistent ink.
     page.drawRectangle({ x: 77.8, y: height - 448, width: 474.5, height: 173.8, color: white })
     const tableFont = await document.embedFont(StandardFonts.TimesRoman)
     const tableBold = await document.embedFont(StandardFonts.TimesRomanBold)
-    for (const top of [275.28, 303.7, 332.4, 361.2, 389.8, 418.5, 447.1]) {
+    for (const top of [275.28, ...rowTops]) {
       page.drawLine({ start: { x: 78.78, y: height - top }, end: { x: 551.25, y: height - top }, thickness: .6, color: ink })
     }
     for (const x of [78.78, 116.77, 339.6, 551.25]) {
@@ -62,14 +70,13 @@ export async function fillManotechTable(document, setup, kind) {
     }
     ;[['Item', 84.425], ['Name', 211.33], ['Position', 421.88]].forEach(([value, x]) =>
       page.drawText(value, { x, y: height - 299.45, size: 14, font: tableBold, color: ink }))
-    ;[328.05, 356.75, 385.55, 414.15, 442.85].forEach((top, index) =>
-      page.drawText(String(index + 1), { x: 94.725, y: height - top, size: 14, font: tableFont, color: ink }))
-    const people = String(setup.manpower ?? '').split('\n').filter(line => line.trim())
-    if (people.length > 5) throw new Error(companyName + ' manpower supports up to five people.')
+    rowTops.slice(1).forEach((bottom, index) =>
+      page.drawText(String(index + 1), { x: 94.725, y: height - bottom + 4.35, size: rowCount === 5 ? 14 : 11, font: tableFont, color: ink }))
     people.forEach((person, index) => {
       const [name, position] = person.split('|')
-      text(name, 142, 327 + index * 28.7, 205, 11)
-      text(position, 365, 327 + index * 28.7, 170, 11)
+      const baseline = rowCount === 5 ? 327 + index * 28.7 : rowTops[index + 1] - 4.35
+      text(name, 142, baseline, 205, 11)
+      text(position, 365, baseline, 170, 11)
     })
   }
   if (kind === 'ongoing') {

@@ -19,8 +19,12 @@ test('Mega Pluto manpower uses its default roster and honors saved entries', asy
   const { fillBuiltechTable } = await server.ssrLoadModule('/src/services/pdf/builtechDataPdf.js')
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
   const roster = [
+    'Jane Lyza R. Cleopas', 'Sole Proprietor',
     'Engr. Patrick June Y. Dedel', 'Project Manager',
     'Patrick Marco P. Dedel', 'Assistant Project Manager',
+    'Carlos Rafael A. Jamilo', 'Liaison',
+    'Jho Ann Q. Cleopas', 'Liaison',
+    'James M. Serenio', 'Information Technologist',
     'Janmark Cleopas', 'Technician',
     'Aldwin Dipasupil', 'Technician',
     'Jose Ramos', 'Technician',
@@ -33,7 +37,7 @@ test('Mega Pluto manpower uses its default roster and honors saved entries', asy
     try {
       const pdf = await loading.promise
       const { items } = await (await pdf.getPage(1)).getTextContent()
-      const staff = items.filter(item => item.str.trim() && item.transform[4] >= 142 && item.transform[5] <= 465)
+      const staff = items.filter(item => item.str.trim() && [142, 365].includes(item.transform[4]))
       assert.deepEqual(staff.map(item => item.str), manpower ? ['Custom Person', 'Custom Position'] : roster)
     } finally {
       await loading.destroy()
@@ -216,7 +220,10 @@ test('Mega Pluto has no sample contracts and uses its supplied SPA in section 20
     const titledUrl = await titledEntry.generate()
     try {
       for (const spaUrl of [url, titledUrl]) {
-        const [first] = await readPdfLayout(spaUrl, 'Special Power of Attorney')
+        const [first, signature] = await readPdfLayout(spaUrl, 'Special Power of Attorney')
+        assert.ok(first.fragments.some(part => part.str.includes('the sole proprietor of')))
+        assert.ok(signature.fragments.some(part => part.str === 'Sole Proprietor'))
+        assert.ok(signature.fragments.every(part => part.str !== 'Proprietor'))
         const authorization = first.fragments.filter(part => part.y >= 279 && part.y <= 345)
         assert.ok(authorization.some(part => part.str.includes('attorneys-in-fact')))
         assert.ok(authorization.every(part => !/_{3,}/.test(part.str)))

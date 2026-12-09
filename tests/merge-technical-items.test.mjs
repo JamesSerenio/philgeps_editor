@@ -79,6 +79,26 @@ test('merged specifications and compliance survive persistence and PDF generatio
     const sections = await technicalWord({ technical: merged })
     const word = await Packer.toBuffer(new Document({ sections }))
     assert.ok(word.length > 1000)
+
+    const singleItem = { ...items[0], mergedCompliance: true, sharedCompliance: 'COMPLY', specificationLines: [
+      ...items[0].specificationLines,
+      { id: 'added', text: 'Install with concrete pedestal', compliance: 'NOT COMPLY', alignment: 'right' },
+    ] }
+    for (const shared of [true, false]) {
+      const technical = copyEditorItems([{ ...singleItem, mergedCompliance: shared }], 'technical_specs')
+      const data = await generateTechnicalSpecsBytes({ items: technical })
+      const task = getDocument({ data: new Uint8Array(data), useSystemFonts: true })
+      try {
+        const fragments = (await (await (await task.promise).getPage(1)).getTextContent()).items
+        const content = fragments.map(item => item.str)
+        const aligned = fragments.find(item => item.str === 'Install with concrete pedestal')
+        const left = fragments.find(item => item.str === 'Base radio')
+        assert.ok(aligned.transform[4] > left.transform[4] + 30)
+        assert.equal(content.filter(value => value === 'COMPLY').length, 1)
+        assert.equal(content.includes('NOT COMPLY'), !shared)
+      } finally { await task.destroy() }
+      assert.ok((await Packer.toBuffer(new Document({ sections: await technicalWord({ technical }) }))).length > 1000)
+    }
   } finally { await server.close() }
 })
 
