@@ -52,9 +52,26 @@ test('all 21 converted Mega Pluto templates preserve source geometry and hashes'
   }
   assert.ok(assets.getLogoPath('mega-pluto').endsWith('/MEGA_PLUTO-logo-transparent.png'))
   assert.throws(() => assets.getTemplatePath('missing.pdf', 'mega-pluto'), /Missing Megapluto Electrical Supply & Hardware Materials Trading template/)
-  const missing = assets.getMissingBidderAssets('mega-pluto')
-  assert.equal(missing.length, 1)
-  assert.match(missing[0], /Permit/)
+  assert.deepEqual(assets.getMissingBidderAssets('mega-pluto'), [])
+})
+
+test('Mega Pluto Generate resolves all seven static documents in A4', async () => {
+  const { getBidPackageDocuments } = await server.ssrLoadModule('/src/services/pdf/fullBidPackagePdf.js')
+  const documents = getBidPackageDocuments({ setup: { bidderId: 'mega-pluto' } })
+  const staticDocuments = documents.filter(entry => entry.path?.startsWith('/pdf/static/MEGA_PLUTO/'))
+  assert.equal(staticDocuments.length, 7)
+  const permit = documents.find(entry => entry.wordSection === 3)
+  assert.ok(staticDocuments.includes(permit))
+  assert.match(permit.name, /Permit/)
+  for (const entry of staticDocuments) {
+    entry.validate()
+    const pdf = await PDFDocument.load(fs.readFileSync('public' + decodeURIComponent(entry.path)))
+    if (entry === permit) assert.equal(pdf.getPageCount(), 2)
+    for (const page of pdf.getPages()) {
+      assert.ok(Math.abs(page.getWidth() - 595.28) < 0.01, entry.name)
+      assert.ok(Math.abs(page.getHeight() - 841.89) < 0.01, entry.name)
+    }
+  }
 })
 
 test('legacy company identifiers, profiles, addresses, variants and certificate ownership migrate without data loss', () => {
@@ -145,6 +162,25 @@ test('Mega Pluto has no sample contracts and uses its supplied SPA in section 20
     assert.equal(pdf.getPageCount(), 2)
     assert.ok(pdf.getPage(0).getHeight() > originalHeight)
     assert.equal(pdf.getPage(1).getHeight(), originalHeight)
+
+    const packagePdf = await PDFDocument.create()
+    const pages = Array.from({ length: 10 }, () => packagePdf.addPage([595.28, 841.89]))
+    pages.forEach(page => page.drawText('Page content'))
+    await applyMegaplutoLetterhead(packagePdf, setup, [
+      { pages: pages.slice(0, 2), template: 'TABBING.pdf' },
+      { pages: pages.slice(2), staticPages: true },
+    ], 9)
+    const { getDocument, OPS } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const loading = getDocument({ data: await packagePdf.save(), useSystemFonts: true })
+    try {
+      const result = await loading.promise
+      for (let index = 1; index <= 10; index++) {
+        const page = await result.getPage(index)
+        assert.equal((await page.getTextContent()).items.some(item => item.str === 'MEGAPLUTO'), index <= 9)
+        assert.equal((await page.getOperatorList()).fnArray.includes(OPS.paintImageXObject), index <= 9)
+        assert.ok(Math.abs(page.getViewport({ scale: 1 }).height - 841.89) < 0.01)
+      }
+    } finally { await loading.destroy() }
 
     const logo = fs.readFileSync('public' + decodeURIComponent(assets.getLogoPath(setup)))
     globalThis.Image = class {

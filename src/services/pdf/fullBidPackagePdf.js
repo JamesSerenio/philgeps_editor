@@ -35,6 +35,7 @@ import { applyMegaplutoLetterhead } from './bidderLetterhead'
 
 // A4 paper in PDF points: 210 mm x 297 mm
 const A4_WIDTH = 595.28
+const MEGA_PLUTO_LEADING_LOGO_PAGES = 9
 const A4_HEIGHT = 841.89
 
 // Only these static documents are resized to A4.
@@ -1053,10 +1054,11 @@ export async function generateFullBidPackagePdf(options = {}) {
             pdf,
             document.name
           )
-        if (document.generate) {
+        if (document.generate || firstPageIndex < MEGA_PLUTO_LEADING_LOGO_PAGES) {
           letterheadSections.push({
             pages: combined.getPages().slice(firstPageIndex, firstPageIndex + addedPages),
-            template: document.name,
+            template: document.generate ? document.name : undefined,
+            staticPages: !document.generate,
           })
         }
 
@@ -1107,7 +1109,7 @@ export async function generateFullBidPackagePdf(options = {}) {
     }
 
     if (getBidderCompany(setup).id === 'MEGA_PLUTO') {
-      await applyMegaplutoLetterhead(combined, setup, letterheadSections)
+      await applyMegaplutoLetterhead(combined, setup, letterheadSections, MEGA_PLUTO_LEADING_LOGO_PAGES)
     }
 
     // -------------------------------------------------

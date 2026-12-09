@@ -38,6 +38,7 @@ export async function applyMegaplutoLetterhead(
   document,
   setup,
   sections = [{ pages: document.getPages() }],
+  leadingPageCount = 0,
 ) {
   const company = getBidderCompany(setup)
   if (company.id !== 'MEGA_PLUTO') return document
@@ -58,39 +59,49 @@ export async function applyMegaplutoLetterhead(
   const gap = 11
   const textWidth = Math.max(...lines.map(({ text, font, size }) => font.widthOfTextAtSize(text, size)))
   const groupWidth = logoWidth + gap + textWidth
+  const leadingPages = new Set(document.getPages().slice(0, leadingPageCount))
 
-  for (const { pages, template } of sections) {
+  for (const { pages, template, staticPages = false } of sections) {
     const legacyDepth = legacyHeaderDepth.get(template)
-    const [page, ...continuationPages] = pages
-    if (!page) continue
-
-    if (legacyDepth !== undefined) {
-      for (const continuation of continuationPages) {
-        const { width, height } = openHeaderArea(continuation, legacyDepth, true)
-        continuation.drawRectangle({ x: 0, y: height - legacyDepth, width, height: legacyDepth, color: rgb(1, 1, 1) })
-        continuation.pushOperators(popGraphicsState())
+    for (const [index, page] of pages.entries()) {
+      const required = leadingPages.has(page)
+      if (staticPages && !required) continue
+      if (index > 0 && !required) {
+        if (legacyDepth === undefined) continue
+        const { width, height } = openHeaderArea(page, legacyDepth, true)
+        page.drawRectangle({ x: 0, y: height - legacyDepth, width, height: legacyDepth, color: rgb(1, 1, 1) })
+        page.pushOperators(popGraphicsState())
+        continue
       }
-    }
 
-    const crop = page.getCropBox()
-    const visualWidth = page.getRotation().angle % 180 === 0 ? crop.width : crop.height
-    const scale = Math.min(legacyDepth ? 1 : 1.15, visualWidth / 612)
-    const depth = legacyDepth ?? 114 * scale
-    const { width, height } = openHeaderArea(page, depth, legacyDepth !== undefined)
-    const groupX = (width - groupWidth * scale) / 2
-    const textX = groupX + (logoWidth + gap) * scale
+      const crop = page.getCropBox()
+      const visualWidth = page.getRotation().angle % 180 === 0 ? crop.width : crop.height
+      const scale = Math.min(staticPages ? 0.6 : legacyDepth ? 1 : 1.15, visualWidth / 612)
+      const depth = legacyDepth ?? 114 * scale
+      const keepPageSize = staticPages && page.getRotation().angle === 0 && crop.x === 0 && crop.y === 0
+      if (keepPageSize) {
+        const contentScale = (crop.height - depth) / crop.height
+        page.scaleContent(contentScale, contentScale)
+        page.scaleAnnotations(contentScale, contentScale)
+        if (!page.node.Annots()?.size()) page.translateContent(crop.width * (1 - contentScale) / 2, 0)
+      }
+      const replace = keepPageSize || legacyDepth !== undefined
+      const { width, height } = openHeaderArea(page, depth, replace)
+      const groupX = (width - groupWidth * scale) / 2
+      const textX = groupX + (logoWidth + gap) * scale
 
-    if (legacyDepth !== undefined) {
-      page.drawRectangle({ x: 0, y: height - depth, width, height: depth, color: rgb(1, 1, 1) })
+      if (replace) {
+        page.drawRectangle({ x: 0, y: height - depth, width, height: depth, color: rgb(1, 1, 1) })
+      }
+      page.drawImage(image, {
+        x: groupX, y: height - (logoCenter + logoHeight / 2) * scale,
+        width: logoWidth * scale, height: logoHeight * scale,
+      })
+      for (const { text, font, size, baseline, color } of lines) {
+        page.drawText(text, { x: textX, y: height - baseline * scale, size: size * scale, font, color })
+      }
+      page.pushOperators(popGraphicsState())
     }
-    page.drawImage(image, {
-      x: groupX, y: height - (logoCenter + logoHeight / 2) * scale,
-      width: logoWidth * scale, height: logoHeight * scale,
-    })
-    for (const { text, font, size, baseline, color } of lines) {
-      page.drawText(text, { x: textX, y: height - baseline * scale, size: size * scale, font, color })
-    }
-    page.pushOperators(popGraphicsState())
   }
   return document
 }
