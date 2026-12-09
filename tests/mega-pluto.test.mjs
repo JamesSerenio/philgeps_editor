@@ -154,8 +154,6 @@ test('Mega Pluto has no sample contracts and uses its supplied SPA in section 20
   try {
     url = await entry.generate()
     const bytes = Buffer.from(await (await fetch(url)).arrayBuffer())
-    const template = assets.getTemplatePath(entry.name, setup)
-    assert.deepEqual(bytes, fs.readFileSync('public' + decodeURIComponent(template)))
     const pdf = await PDFDocument.load(bytes)
     const originalHeight = pdf.getPage(0).getHeight()
     await applyMegaplutoLetterhead(pdf, setup)
@@ -171,6 +169,55 @@ test('Mega Pluto has no sample contracts and uses its supplied SPA in section 20
       { pages: pages.slice(2), staticPages: true },
     ], 9)
     const { getDocument, OPS } = await import('pdfjs-dist/legacy/build/pdf.mjs')
+    const { GlobalWorkerOptions } = await import('pdfjs-dist')
+    GlobalWorkerOptions.workerSrc = pathToFileURL(path.resolve('node_modules/pdfjs-dist/build/pdf.worker.min.mjs')).href
+    const { readPdfLayout } = await server.ssrLoadModule('/src/services/word/pdfLayout.js')
+    const { generateBidSecurityPreview } = await server.ssrLoadModule('/src/services/pdf/bidSecurityPdf.js')
+    const { generateOmnibusPreview } = await server.ssrLoadModule('/src/services/pdf/omnibusPdf.js')
+    for (const [generate, variant] of [
+      [generateBidSecurityPreview, 'without_table'],
+      [generateBidSecurityPreview, 'with_table'],
+      [generateOmnibusPreview, 'old_default'],
+    ]) {
+      const declaration = await generate({
+        ...setup, templateVariant: variant, date: '2026-12-06', bidderName: MEGA_PLUTO_DISPLAY_NAME,
+        submittedBy: 'Test Representative', projectTitle: 'Test Project',
+      })
+      try {
+        const layout = await readPdfLayout(declaration, 'Declaration')
+        const text = layout.flatMap(page => page.fragments.map(part => part.str)).join(' ')
+        assert.match(text, /IN WITNESS WHEREOF.{0,100}____ day of ______ 2026/)
+        assert.match(text, /December 06, 2026/)
+        if (generate === generateOmnibusPreview) {
+          assert.match(text, /WITNESS MY HAND AND SEAL this ___ day of ______ 2026/)
+        }
+      } finally { URL.revokeObjectURL(declaration) }
+    }
+    const title = '27KL0006 Construction of Multi-Purpose Building at Brgy. Linangkayan (Covered Court), Naawan, Misamis Oriental'
+    const titledEntry = getBidPackageDocuments({ setup: { ...setup, projectTitle: title } }).find(d => d.wordSection === 20)
+    const titledUrl = await titledEntry.generate()
+    try {
+      for (const spaUrl of [url, titledUrl]) {
+        const [first] = await readPdfLayout(spaUrl, 'Special Power of Attorney')
+        const authorization = first.fragments.filter(part => part.y >= 279 && part.y <= 345)
+        assert.ok(authorization.some(part => part.str.includes('attorneys-in-fact')))
+        assert.ok(authorization.every(part => !/_{3,}/.test(part.str)))
+        if (spaUrl === titledUrl) {
+          const titleLines = authorization.filter(part => part.bold && (part.x > 350 || part.y > 280))
+          assert.equal(titleLines.map(part => part.str).join(' '), title)
+          const lead = authorization.find(part => part.str.includes('for the project entitled'))
+          assert.ok(Math.abs(titleLines[0].y - lead.y) < 0.01)
+          assert.ok(titleLines[0].x > lead.x + lead.width)
+          assert.ok(titleLines.every(part => part.size === 12))
+          assert.ok(Math.abs(titleLines[1].y - titleLines[0].y - 20.28) < 0.01)
+          const lastTitleLine = titleLines.at(-1)
+          const clauseStart = authorization.find(part => part.str.startsWith('and authorize'))
+          assert.ok(Math.abs(clauseStart.y - lastTitleLine.y) < 0.01)
+          assert.ok(clauseStart.x > lastTitleLine.x + lastTitleLine.width)
+          assert.equal(first.fragments.filter(part => part.str.startsWith('To participate')).length, 1)
+        }
+      }
+    } finally { URL.revokeObjectURL(titledUrl) }
     const loading = getDocument({ data: await packagePdf.save(), useSystemFonts: true })
     try {
       const result = await loading.promise
@@ -192,9 +239,7 @@ test('Mega Pluto has no sample contracts and uses its supplied SPA in section 20
     }
     await import('pdfjs-dist/legacy/build/pdf.mjs')
     const { secretarysCertificateWord } = await server.ssrLoadModule('/src/services/word/secretarysCertificateWord.js')
-    const { GlobalWorkerOptions } = await import('pdfjs-dist')
-    GlobalWorkerOptions.workerSrc = pathToFileURL(path.resolve('node_modules/pdfjs-dist/build/pdf.worker.min.mjs')).href
-    const sections = await secretarysCertificateWord({ setup, document: entry })
+    const sections = await secretarysCertificateWord({ setup: { ...setup, projectTitle: title }, document: titledEntry })
     assert.equal(sections.length, 2)
     assert.ok((await Packer.toBuffer(new Document({ sections }))).length > 1000)
   } finally {

@@ -3,6 +3,7 @@ import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
 import { drawBidderOmnibusBody } from './bidderOmnibusLayout'
 
 export async function generateOmnibusPreview(project) {
+  const companyId = getBidderCompany(project).id
   // =========================================================
   // HELPERS
   // =========================================================
@@ -989,7 +990,7 @@ function replaceInlineCompany({
 
         {
           text:
-            `${month} ${year}`,
+            `${companyId === 'MEGA_PLUTO' ? '______' : month} ${year}`,
           font: boldItalic,
         },
 
@@ -1056,10 +1057,13 @@ function replaceInlineCompany({
   async function drawReflowedBody() {
     await drawBidderOmnibusBody(pdfDoc, { bidderName, businessAddress, projectTitle, representative,
       nationality: clean(project.nationality) || (selectedProfile ? 'Filipino' : '________'),
-      municipality, province, day, month, year, fullDate, designation, numbered: variant === 'initao_lgu' })
+      municipality, province,
+      day: companyId === 'MEGA_PLUTO' ? '____' : day,
+      month: companyId === 'MEGA_PLUTO' ? '______' : month,
+      year, fullDate, designation, numbered: variant === 'initao_lgu' })
     drawJurat(pdfDoc.getPage(pdfDoc.getPageCount() - 1))
   }
-  if (['mikata', 'MEGA_PLUTO'].includes(getBidderCompany(project).id)) {
+  if (['mikata', 'MEGA_PLUTO'].includes(companyId)) {
     await drawReflowedBody()
     return URL.createObjectURL(new Blob([await pdfDoc.save()], { type: 'application/pdf' }))
   }

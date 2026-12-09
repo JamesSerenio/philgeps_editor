@@ -1,6 +1,7 @@
 import { secretaryDefaults } from '../../lib/secretaryDefaults'
 import { fetchAsset, getBidderCompany, getTemplatePath } from '../../lib/bidderAssets'
 import { specialPowerOfAttorneyFilename } from '../../lib/projectDocuments'
+import { wrapText } from './pdfHelpers'
 import {
   PDFDocument,
   StandardFonts,
@@ -166,7 +167,72 @@ export async function generateSecretaryCertificatePreview(
   if (getBidderCompany(setup).id === 'MEGA_PLUTO') {
     const response = await fetchAsset(getTemplatePath(specialPowerOfAttorneyFilename, setup))
     if (!response.ok) throw new Error('Unable to load Special Power of Attorney.pdf')
-    return URL.createObjectURL(new Blob([await response.arrayBuffer()], { type: 'application/pdf' }))
+    const bytes = await response.arrayBuffer()
+    const pdf = await PDFDocument.load(bytes)
+    const projectTitle = clean(setup.projectTitle)
+    const page = pdf.getPage(0)
+    const white = rgb(1, 1, 1)
+    const regular = await pdf.embedFont(StandardFonts.TimesRoman)
+    page.drawRectangle({ x: 350, y: 558, width: 159, height: 17, color: white })
+    if (!projectTitle) {
+      page.drawRectangle({ x: 127, y: 558, width: 223, height: 17, color: white })
+      page.drawText('as my attorneys-in-fact for the project and', { x: 128.4, y: 563, size: 12, font: regular, color: INK })
+    } else {
+      const bold = await pdf.embedFont(StandardFonts.TimesRomanBold)
+      const size = 12
+      const leading = 20.28
+      const left = 72.1
+      const width = page.getWidth() - 2 * left
+      const inlineX = 352.95
+      function fitPrefix(text, font, availableWidth) {
+        const words = text.split(' ')
+        let prefix = ''
+        let count = 0
+        for (const word of words) {
+          const candidate = prefix ? `${prefix} ${word}` : word
+          if (font.widthOfTextAtSize(candidate, size) > availableWidth) break
+          prefix = candidate
+          count += 1
+        }
+        return [prefix, words.slice(count).join(' ')]
+      }
+      const [inline, remainingTitle] = fitPrefix(projectTitle, bold, left + width - inlineX)
+      const lines = wrapText(remainingTitle, bold, size, width)
+      const lastTitleLine = lines.at(-1) ?? inline
+      const clauseX = (lines.length ? left : inlineX)
+        + bold.widthOfTextAtSize(lastTitleLine, size)
+        + regular.widthOfTextAtSize(' ', size)
+      const clause = 'and authorize them to exercise the following powers in my name and on my behalf.'
+      const [inlineClause, remainingClause] = fitPrefix(clause, regular, left + width - clauseX)
+      const clauseLines = wrapText(remainingClause, regular, size, width)
+      const shift = Math.max(0, lines.length + clauseLines.length - 1) * leading
+      const bodyTop = 530
+
+      // Move the original numbered list and closing paragraph as one block.
+      const source = await PDFDocument.load(bytes)
+      const body = await pdf.embedPage(source.getPage(0), {
+        left: 0, bottom: 0, right: page.getWidth(), top: bodyTop,
+      })
+      page.drawRectangle({ x: 0, y: 0, width: page.getWidth(), height: 558, color: white })
+      page.drawPage(body, { x: 0, y: -shift })
+
+      if (inline) page.drawText(inline, { x: inlineX, y: 563, size, font: bold, color: INK })
+      lines.forEach((line, index) => {
+        page.drawText(line, { x: left, y: 542.72 - index * leading, size, font: bold, color: INK })
+      })
+      if (inlineClause) {
+        page.drawText(inlineClause, { x: clauseX, y: 563 - lines.length * leading, size, font: regular, color: INK })
+      }
+      clauseLines.forEach((line, index) => {
+        page.drawText(line, { x: left, y: 542.72 - (lines.length + index) * leading, size, font: regular, color: INK })
+      })
+      const extraHeight = Math.max(0, shift - 110)
+      if (extraHeight) {
+        page.setHeight(page.getHeight() + extraHeight)
+        page.translateContent(0, extraHeight)
+      }
+    }
+    return URL.createObjectURL(new Blob([await pdf.save()], { type: 'application/pdf' }))
   }
 
   const formDate = parseDate(setup.date)

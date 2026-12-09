@@ -1,5 +1,5 @@
 import { hasReferenceNumber } from '../../lib/referenceNumber'
-import { getTemplatePath, fetchAsset } from '../../lib/bidderAssets'
+import { getTemplatePath, fetchAsset, getBidderCompany } from '../../lib/bidderAssets'
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
 
 export async function generateBidSecurityPreview(project) {
@@ -113,6 +113,9 @@ export async function generateBidSecurityPreview(project) {
   const fullDate = parsedDate
     ? `${month} ${day}, ${year}`
     : clean(project?.date)
+  const blankWitnessDate = getBidderCompany(project).id === 'MEGA_PLUTO'
+  const witnessDay = blankWitnessDate ? '____' : day
+  const witnessMonth = blankWitnessDate ? '______' : month
 
   function erase(page, x, y, width, height) {
     page.drawRectangle({
@@ -184,7 +187,7 @@ export async function generateBidSecurityPreview(project) {
     const witnessPrefix =
       'IN WITNESS WHEREOF, I/We have hereunto set my/our hand/s this'
 
-    const witnessDate = `____ day of ${month || 'May'} ${year} at`
+    const witnessDate = `____ day of ${witnessMonth || 'May'} ${year} at`
 
     const firstWidth = draw(
       page1,
@@ -342,7 +345,7 @@ export async function generateBidSecurityPreview(project) {
 
     draw(
       page2,
-      `IN WITNESS WHEREOF, I/We have hereunto set my/our hand/s this ${day} day of ${month} ${year} at`,
+      `IN WITNESS WHEREOF, I/We have hereunto set my/our hand/s this ${witnessDay} day of ${witnessMonth} ${year} at`,
       72,
       707,
       timesBold,

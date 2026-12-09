@@ -10,7 +10,7 @@ function bounds(matrix, box, viewport) {
   return { left: Math.min(...corners.map(p=>p[0])), right: Math.max(...corners.map(p=>p[0])), top: Math.min(...corners.map(p=>p[1])), bottom: Math.max(...corners.map(p=>p[1])) }
 }
 function operations(list, viewport) {
-  let matrix = identity, fill = '#000000', stroke = '#000000', opacity = 1
+  let matrix = identity, fill = '#000000', stroke = '#000000', opacity = 1, clips = []
   const stack = [], masks = [], lines = [], shows = []
   let characters = ''
   const addLine = (box, order, ink) => {
@@ -21,8 +21,14 @@ function operations(list, viewport) {
   }
   for (let index=0; index<list.fnArray.length; index++) {
     const op=list.fnArray[index], args=list.argsArray[index]
-    if(op===OPS.save) stack.push({matrix,fill,stroke,opacity})
-    else if(op===OPS.restore) { const saved=stack.pop(); if(saved)({matrix,fill,stroke,opacity}=saved) }
+    if(op===OPS.save || op===OPS.paintFormXObjectBegin) {
+      stack.push({matrix,fill,stroke,opacity,clips})
+      if(op===OPS.paintFormXObjectBegin) {
+        if(args[0]) matrix=Util.transform(matrix,args[0])
+        if(args[1]) clips=[...clips,bounds(matrix,args[1],viewport)]
+      }
+    }
+    else if(op===OPS.restore || op===OPS.paintFormXObjectEnd) { const saved=stack.pop(); if(saved)({matrix,fill,stroke,opacity,clips}=saved) }
     else if(op===OPS.transform) matrix=Util.transform(matrix,args)
     else if(op===OPS.setFillRGBColor) fill=args[0]
     else if(op===OPS.setStrokeRGBColor) stroke=args[0]
@@ -30,7 +36,7 @@ function operations(list, viewport) {
     else if(op===OPS.showText || op===OPS.showSpacedText) {
       const string=args[0].filter(g=>typeof g==='object').map(g=>g.unicode??'').join('')
       const str=normalized(string),color=fill
-      if(str){ shows.push({start:characters.length,end:characters.length+str.length,order:index,color});characters+=str }
+      if(str){ shows.push({start:characters.length,end:characters.length+str.length,order:index,color,clips});characters+=str }
     } else if(op===OPS.constructPath) {
       const paint=args[0]
       if(paint===OPS.endPath)continue
@@ -84,6 +90,7 @@ export async function readPdfLayout(source, name) {
         const show=paint.shows.find(s=>s.end>(offset>=0?offset:cursor))??paint.shows.at(-1)
         const [x,y]=viewport.convertToViewportPoint(item.transform[4],item.transform[5]),size=Math.hypot(item.transform[2],item.transform[3])||item.height
         const top=y-size*(content.styles[item.fontName]?.ascent??.8),bottom=y+size*.15,width=item.width
+        if(show?.clips.some(clip=>x+width<=clip.left||x>=clip.right||bottom<=clip.top||top>=clip.bottom))continue
         // Ignore old template text that the working generator erased before adding current values.
         const covered=paint.masks.some(mask=>mask.order>(show?.order??0)&&mask.left<x+width-.5&&mask.right>x+.5&&mask.top<y-size*.3&&mask.bottom>y-size*.3)
         if(covered)continue

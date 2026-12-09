@@ -3,11 +3,12 @@ import { fetchAsset, getBidderCompany, getBidderLogo, getLogoPath, letterheadLog
 import { getDefaultBidderAddress } from '../../lib/bidderAddresses'
 import { normalizeBidderSetup } from '../../lib/bidderCompanies'
 
+// Include the faint bottom edge of the old logo artwork.
 const legacyHeaderDepth = new Map([
-  ['Manpower Requirements.pdf', 148],
-  ['After Sales.pdf', 109],
-  ['Warranty.pdf', 105],
-  ['TABBING.pdf', 112],
+  ['Manpower Requirements.pdf', 150],
+  ['After Sales.pdf', 111],
+  ['Warranty.pdf', 107],
+  ['TABBING.pdf', 114],
 ])
 
 function openHeaderArea(page, depth, replace) {
