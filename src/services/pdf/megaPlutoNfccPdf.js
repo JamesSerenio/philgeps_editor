@@ -17,28 +17,40 @@ export async function fillMegaPlutoNfcc(pdf, project) {
   const centered = (text, y, size, font, color = black) =>
     draw(text, center - font.widthOfTextAtSize(text, size) / 2, y, size, font, color)
 
-  erase(58, 610, 484, 200)
-  centered('NET FINANCIAL CONTRACTING CAPACITY (NFCC)', 792, 13.9, titleFont, red)
-  const address = clean(project.businessAddress ?? project.companyAddress)
-  const rows = [
-    ['DATE', formatLongDate(project.date), 762.2, 1],
-    ['NAME OF THE PROCURING ENTITY', clean(project.procuringEntity).toUpperCase(), 741.6, 1],
-    ['PROJECT TITLE', clean(project.projectTitle), 721.2, 3],
-    ['REFERENCE NUMBER', clean(project.referenceNumber), 680.1, 1],
-    ['CONTRACTOR', documentBidderName(project).toUpperCase(), 659.7, 2],
-    ['ADDRESS', address && address !== MEGA_PLUTO_ADDRESS
-      ? address : 'Kihare, Tankulan, 8703 Manolo Fortich, Bukidnon, Philippines', 626.1, 1],
-  ]
-  for (const [label, value, y, maxLines] of rows) {
-    if (label === 'REFERENCE NUMBER' && !value) continue
-    draw(label, 60, y, 10.1, regular)
-    draw(':', 244.2, y, 10.1, regular)
+  function fitHeaderValue(value, maxLines) {
     let size = 10.1
     let lines = wrapText(value, bold, size, 279)
     while (lines.length > maxLines) {
       size *= 0.95
       lines = wrapText(value, bold, size, 279)
     }
+    return { size, lines }
+  }
+
+  const reference = clean(project.referenceNumber)
+  const projectTitle = clean(project.projectTitle)
+  const title = fitHeaderValue(projectTitle, 3)
+  const titleBaseline = 721.2
+  const contractorBaseline = 659.7
+  const bodyShift = reference ? 0
+    : titleBaseline - Math.max(0, title.lines.length - 1) * 13.2 - 20.4 - contractorBaseline
+
+  erase(58, 610, 484, 200)
+  centered('NET FINANCIAL CONTRACTING CAPACITY (NFCC)', 792 - bodyShift, 13.9, titleFont, red)
+  const address = clean(project.businessAddress ?? project.companyAddress) || MEGA_PLUTO_ADDRESS
+  const rows = [
+    ['DATE', formatLongDate(project.date), 762.2 - bodyShift, 1],
+    ['NAME OF THE PROCURING ENTITY', clean(project.procuringEntity).toUpperCase(), 741.6 - bodyShift, 1],
+    ['PROJECT TITLE', projectTitle, titleBaseline - bodyShift, 3],
+    ['REFERENCE NUMBER', reference, 680.1, 1],
+    ['CONTRACTOR', documentBidderName(project).toUpperCase(), contractorBaseline, 2],
+    ['ADDRESS', address, 626.1, 1],
+  ]
+  for (const [label, value, y, maxLines] of rows) {
+    if (label === 'REFERENCE NUMBER' && !value) continue
+    draw(label, 60, y, 10.1, regular)
+    draw(':', 244.2, y, 10.1, regular)
+    const { size, lines } = label === 'PROJECT TITLE' ? title : fitHeaderValue(value, maxLines)
     for (const [index, line] of lines.entries()) {
       draw(line, 256.2, y - index * 13.2, Math.min(size, 279 * size / bold.widthOfTextAtSize(line, size)), bold, red)
     }
@@ -94,4 +106,5 @@ export async function fillMegaPlutoNfcc(pdf, project) {
   moneyLine(note, deduction === 0 ? 302.5 : 315.7, 11, regular, 79.9)
   moneyLine(computation, 253.5, 11.5, regular)
   moneyLine(result, 230.7, 13.9, bold)
+  if (bodyShift) page.translateContent(0, bodyShift)
 }

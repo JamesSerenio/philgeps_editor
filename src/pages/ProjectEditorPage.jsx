@@ -4,7 +4,7 @@ import { restoreBidderVariants } from '../lib/bidderProfiles'
 import GenerateDocumentsModal from '../components/GenerateDocumentsModal'
 import { exportFilename } from '../lib/exportFilename'
 import { resolveMunicipalityTemplate, selectMunicipalityTemplate, resolveDocumentTemplate } from '../lib/municipalityTemplate'
-import { priceScheduleIdentity, loadPriceSchedule, readPriceScheduleCache } from '../lib/priceScheduleIdentity'
+import { priceScheduleIdentity, loadPriceSchedule, loadPriceScheduleDraft, readPriceScheduleCache } from '../lib/priceScheduleIdentity'
 import DashboardIcon from '../components/DashboardIcon'
 
 import { useEffect, useRef, useState } from 'react'
@@ -613,34 +613,13 @@ const setup = baseSetup
     async function fetchPrices() {
       try {
         const {
-          data,
           error: queryError,
-        } = await loadPriceSchedule(supabase, id, referenceNumber)
+          values: prices,
+        } = await loadPriceScheduleDraft(supabase, id, referenceNumber)
 
         if (queryError) {
           throw queryError
         }
-
-        const remote =
-          data?.[0]?.total_prices_per_unit ?? {}
-
-        let cache = null
-
-        try {
-          cache = readPriceScheduleCache(window.localStorage, id, referenceNumber)
-        } catch {
-          // Ignore invalid local backup.
-        }
-
-        const prices =
-          cache?.dirty &&
-          cache.values &&
-          typeof cache.values === 'object'
-            ? {
-                ...remote,
-                ...cache.values,
-              }
-            : remote
 
         if (!cancelled) {
           setPricingSaved({
@@ -1097,6 +1076,7 @@ const setup = baseSetup
 
 
 function changeSetup(value) {
+  const bidderChanged = getBidderCompany(setup).id !== getBidderCompany(value).id
   const restored = restoreBidderVariants(
     setup,
     value,
@@ -1146,6 +1126,13 @@ function changeSetup(value) {
     'bid_security',
     next
   )
+
+  // Technical specifications and prices belong to the project. Commit any
+  // pending edits alongside the bidder change using their existing save queues.
+  if (bidderChanged) {
+    void persistence.retry().catch(console.error)
+    void exportSaveRef.current?.().catch(console.error)
+  }
 }
 
 

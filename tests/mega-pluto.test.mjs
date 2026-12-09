@@ -178,10 +178,12 @@ test('Mega Pluto has no sample contracts and uses its supplied SPA in section 20
       [generateBidSecurityPreview, 'without_table'],
       [generateBidSecurityPreview, 'with_table'],
       [generateOmnibusPreview, 'old_default'],
+      [generateOmnibusPreview, 'initao_lgu'],
     ]) {
       const declaration = await generate({
         ...setup, templateVariant: variant, date: '2026-12-06', bidderName: MEGA_PLUTO_DISPLAY_NAME,
         submittedBy: 'Test Representative', projectTitle: 'Test Project',
+        identityDocumentType: 'Passport',
       })
       try {
         const layout = await readPdfLayout(declaration, 'Declaration')
@@ -191,6 +193,21 @@ test('Mega Pluto has no sample contracts and uses its supplied SPA in section 20
         if (generate === generateOmnibusPreview) {
           assert.match(text, /SUBSCRIBED AND SWORN to before me this _____ day of ______ 2026/)
           assert.match(text, /WITNESS MY HAND AND SEAL this ___ day of ______ 2026/)
+          assert.match(text, /As the authorized representative of/)
+          for (const phrase of ['I am the authorized representative of', 'As the authorized representative of']) {
+            const fragments = layout.flatMap(page => page.fragments)
+            const lead = fragments.find(part => part.str.includes(phrase))
+            assert.ok(lead, phrase)
+            assert.ok(fragments.some(part => part.bold && part.str.startsWith('Megapluto') &&
+              Math.abs(part.y - lead.y) < 0.01 && part.x > lead.x), phrase)
+          }
+          assert.match(text, /proprietor’s spouse|proprietor's spouse/)
+          assert.match(text, /duly notarized Special Power of Attorney/)
+          assert.doesNotMatch(text, /controlling stockholders|General Information Sheet|Secretary's Certificate/)
+        }
+        if (variant !== 'with_table') {
+          assert.match(text, /\bPassport\b/)
+          assert.doesNotMatch(text, /National ID/)
         }
       } finally { URL.revokeObjectURL(declaration) }
     }

@@ -10,7 +10,7 @@ import { supabase } from '../supabase'
 import { pastedAmount } from '../lib/pastedAmount'
 import { preciseCents, priceAmounts, formatPriceCents } from '../lib/pricePrecision'
 import { groupTechnicalItems } from '../lib/technicalSpecs'
-import { priceScheduleIdentity, loadPriceSchedule, readPriceScheduleCache } from '../lib/priceScheduleIdentity'
+import { priceScheduleIdentity, loadPriceScheduleDraft } from '../lib/priceScheduleIdentity'
 
 // ==========================================
 // PRICE FORMATTING
@@ -248,8 +248,8 @@ export default function PriceScheduleEditor({
       }
 
       try {
-        const { data, error } =
-          await loadPriceSchedule(supabase, projectId, referenceNumber)
+        const { data, error, cache, values: restored } =
+          await loadPriceScheduleDraft(supabase, projectId, referenceNumber)
 
         if (error) throw error
         if (cancelled) return
@@ -258,25 +258,6 @@ export default function PriceScheduleEditor({
 
         rowIdRef.current =
           record?.id ?? null
-
-        const remote =
-          record?.total_prices_per_unit ??
-          {}
-
-        let cache
-
-        try {
-          cache = readPriceScheduleCache(window.localStorage, projectId, referenceNumber)
-        } catch {
-          cache = null
-        }
-
-        const restored = cache?.dirty
-          ? {
-              ...remote,
-              ...cache.values,
-            }
-          : remote
 
         latestRef.current = restored
 

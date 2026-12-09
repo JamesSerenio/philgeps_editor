@@ -80,7 +80,7 @@ test('blank/whitespace references omit complete visible PDF labels for all four 
             const title = pages[0].fragments.find(part => part.str === 'PROJECT TITLE')
             const contractor = pages[0].fragments.find(part => part.str === 'CONTRACTOR')
             assert.ok(contractor.y - title.y < 40, 'NFCC must close the omitted reference row gap')
-            assert.match(text, /undersigned/)
+            assert.match(text, bidderId === 'MEGA_PLUTO' ? /Submitted by:/ : /undersigned/)
           }
           if (!referenceNumber.trim()) assert.doesNotMatch(text, forbidden, bidderId+' '+name+' blank reference label')
           else assert.match(text, /TEST-REF-123/, bidderId+' '+name+' populated reference missing')

@@ -29,3 +29,22 @@ export function readPriceScheduleCache(storage, projectId, referenceNumber) {
   }
   return null
 }
+
+export async function loadPriceScheduleDraft(client, projectId, referenceNumber, getStorage = () => globalThis.localStorage) {
+  const readCache = () => {
+    try { return readPriceScheduleCache(getStorage(), projectId, referenceNumber) }
+    catch { return null }
+  }
+  const before = readCache()
+  let result = await loadPriceSchedule(client, projectId, referenceNumber)
+  let cache = readCache()
+  // An earlier editor can finish saving while a newly opened document is
+  // reading the old row. Read again to pick up both the values and its row ID.
+  if (!result.error && before?.dirty && cache?.dirty === false) {
+    result = await loadPriceSchedule(client, projectId, referenceNumber)
+    cache = readCache()
+  }
+  const remote = result.data?.[0]?.total_prices_per_unit ?? {}
+  const draft = cache?.dirty ? cache.values : null
+  return { ...result, cache, values: draft ? { ...remote, ...draft } : remote }
+}

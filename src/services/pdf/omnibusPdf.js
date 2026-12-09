@@ -1057,6 +1057,7 @@ function replaceInlineCompany({
 
   async function drawReflowedBody() {
     await drawBidderOmnibusBody(pdfDoc, { bidderName, businessAddress, projectTitle, representative,
+      soleProprietorship: companyId === 'MEGA_PLUTO', procuringEntity: clean(project.procuringEntity),
       nationality: clean(project.nationality) || (selectedProfile ? 'Filipino' : '________'),
       municipality, province,
       day: companyId === 'MEGA_PLUTO' ? '____' : day,

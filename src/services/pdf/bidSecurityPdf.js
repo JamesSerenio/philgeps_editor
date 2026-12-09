@@ -113,9 +113,9 @@ export async function generateBidSecurityPreview(project) {
   const fullDate = parsedDate
     ? `${month} ${day}, ${year}`
     : clean(project?.date)
-  const blankWitnessDate = getBidderCompany(project).id === 'MEGA_PLUTO'
-  const witnessDay = blankWitnessDate ? '____' : day
-  const witnessMonth = blankWitnessDate ? '______' : month
+  const soleProprietorship = getBidderCompany(project).id === 'MEGA_PLUTO'
+  const witnessDay = soleProprietorship ? '____' : day
+  const witnessMonth = soleProprietorship ? '______' : month
 
   function erase(page, x, y, width, height) {
     page.drawRectangle({
@@ -340,6 +340,16 @@ export async function generateBidSecurityPreview(project) {
     )
 
     // PAGE 2
+
+    if (soleProprietorship) {
+      const identity = clean(project.identityDocumentType) || '____________'
+      const timesRegular = await doc.embedFont(StandardFonts.TimesRoman)
+      const suffix = 'with his/her photograph and signature appearing thereon, with'
+      const suffixWidth = timesRegular.widthOfTextAtSize(suffix, 11.04)
+      erase(page2, 175.5, 437, 369, 15)
+      const identityWidth = draw(page2, identity, 176.1, 441.2, timesBoldItalic, 11.04, 362 - suffixWidth)
+      draw(page2, suffix, 180.1 + identityWidth, 441.2, timesRegular, 11.04)
+    }
 
     erase(page2, 70, 690, 475, 35)
 

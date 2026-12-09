@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { priceScheduleIdentity, loadPriceSchedule, readPriceScheduleCache } from '../src/lib/priceScheduleIdentity.js'
+import { priceScheduleIdentity, loadPriceSchedule, loadPriceScheduleDraft, readPriceScheduleCache } from '../src/lib/priceScheduleIdentity.js'
+import { selectBidder } from '../src/lib/bidderAddresses.js'
 
 test('blank reference numbers use distinct project identities; existing references stay compatible', () => {
   assert.equal(priceScheduleIdentity('one', '  '), 'project:one')
@@ -42,4 +43,23 @@ test('unsaved project price backups survive assignment of a reference', () => {
   const storage = { getItem: key => key === 'philgeps-price-schedule:project:one' ? JSON.stringify(backup) : null }
   assert.deepEqual(readPriceScheduleCache(storage, 'one', 'REF-NEW'), backup)
   assert.equal(readPriceScheduleCache(storage, 'two', ''), null)
+})
+
+test('switching bidder during a price save recovers the shared prices and new row ID', async () => {
+  const mikata = { bidderId: 'mikata', referenceNumber: 'REF' }
+  const megaPluto = selectBidder(mikata, 'MEGA_PLUTO')
+  const values = { item: { price: '125.00', deduction: '5.00' } }
+  const record = { id: 'new-price-row', total_prices_per_unit: values }
+  const reads = []
+  let cached = { dirty: true, values }
+  const records = {}
+  const storage = { getItem: key => key === 'philgeps-price-schedule:REF' ? JSON.stringify(cached) : null }
+  const client = database(records, reads)
+  const loading = loadPriceScheduleDraft(client, 'one', megaPluto.referenceNumber, () => storage)
+  records.REF = [record]
+  cached = { dirty: false, values }
+  const restored = await loading
+  assert.deepEqual(restored.data, [record])
+  assert.deepEqual(restored.values, values)
+  assert.deepEqual(reads, ['REF', 'project:one', 'REF'])
 })

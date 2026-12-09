@@ -424,6 +424,17 @@ function openDeadlinePicker() {
           readOnly
         />
       </label>
+      {selectedBidder?.id === 'MEGA_PLUTO' && (
+        <label>
+          Government ID Type
+          <input
+            type="text"
+            value={value.identityDocumentType ?? ''}
+            placeholder="Enter the ID presented for notarization"
+            onChange={event => updateField('identityDocumentType', event.target.value)}
+          />
+        </label>
+      )}
     </section>
   )
 }

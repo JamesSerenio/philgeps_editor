@@ -46,8 +46,24 @@ test('NFCC Less Value updates the visible deduction and subtracts from computed 
         for (const label of ['DATE', 'NAME OF THE PROCURING ENTITY', 'PROJECT TITLE', 'REFERENCE NUMBER', 'CONTRACTOR', 'ADDRESS', ':']) {
           assert.ok(header.some(part => part.str === label && part.color === '000000'), label)
         }
-        for (const value of ['NET FINANCIAL CONTRACTING CAPACITY (NFCC)', 'TEST PROJECT', 'TEST ENTITY', 'TEST', 'December 09, 2026', 'Kihare, Tankulan, 8703 Manolo Fortich, Bukidnon, Philippines']) {
+        for (const value of ['NET FINANCIAL CONTRACTING CAPACITY (NFCC)', 'TEST PROJECT', 'TEST ENTITY', 'TEST', 'December 09, 2026', 'Kihare, Tankulan, Manolo Fortich, Bukidnon, 8703']) {
           assert.ok(header.some(part => part.str === value && /^d[89]0000$/i.test(part.color)), value)
+        }
+        if (!less) {
+          const withoutRef = await generateNfccPreview({
+            bidderId: 'mega-pluto', projectTitle: 'TEST PROJECT', referenceNumber: ' ',
+            businessAddress: 'Updated Business Address',
+          })
+          try {
+            const [compact] = await readPdfLayout(withoutRef, 'NFCC')
+            const y = (layout, label) => layout.fragments.find(part => part.str === label)?.y
+            assert.equal(y(compact, 'REFERENCE NUMBER'), undefined)
+            assert.ok(compact.fragments.some(part => part.str === 'Updated Business Address'))
+            assert.ok(Math.abs(y(compact, 'PROJECT TITLE') - y(page, 'PROJECT TITLE')) < 0.01)
+            for (const label of ['CONTRACTOR', 'ADDRESS', '1. Total Assets']) {
+              assert.ok(Math.abs(y(page, label) - y(compact, label) - 41.1) < 0.01, label)
+            }
+          } finally { URL.revokeObjectURL(withoutRef) }
         }
       } finally { URL.revokeObjectURL(url) }
     }

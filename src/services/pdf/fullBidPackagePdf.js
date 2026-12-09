@@ -11,6 +11,7 @@ import { generateInitaoDividerPreview } from './initaoDividersPdf'
 import {
   PDFDocument,
   degrees,
+  rgb,
   StandardFonts,
 } from 'pdf-lib'
 
@@ -953,6 +954,26 @@ export function getBidPackageDocuments({
   return documents
 }
 
+async function drawPackagePageNumbers(pdf, startIndex) {
+  const font = await pdf.embedFont(StandardFonts.Helvetica)
+  const size = 9
+  for (const [index, page] of pdf.getPages().slice(startIndex).entries()) {
+    const number = String(index + 1)
+    const rotation = (page.getRotation().angle % 360 + 360) % 360
+    const { x, y, width, height } = page.getCropBox()
+    const visualWidth = rotation % 180 === 0 ? width : height
+    const left = (visualWidth - font.widthOfTextAtSize(number, size)) / 2
+    const bottom = 16
+    const [textX, textY] = {
+      0: [x + left, y + bottom],
+      90: [x + width - bottom, y + left],
+      180: [x + width - left, y + height - bottom],
+      270: [x + bottom, y + height - left],
+    }[rotation]
+    page.drawText(number, { x: textX, y: textY, size, font, color: rgb(0, 0, 0), rotate: degrees(rotation) })
+  }
+}
+
 export async function generateFullBidPackagePdf(options = {}) {
   const documents = getBidPackageDocuments(options)
   const setup = options.setup ?? {}
@@ -977,6 +998,7 @@ export async function generateFullBidPackagePdf(options = {}) {
 
   const temporaryUrls = []
   const letterheadSections = []
+  let contentsStartIndex
 
   try {
     for (
@@ -986,6 +1008,7 @@ export async function generateFullBidPackagePdf(options = {}) {
     ) {
       const document =
         documents[index]
+      if (document.wordSection === 1) contentsStartIndex = combined.getPageCount()
 
       try {
         document.validate?.()
@@ -1111,6 +1134,7 @@ export async function generateFullBidPackagePdf(options = {}) {
     if (getBidderCompany(setup).id === 'MEGA_PLUTO') {
       await applyMegaplutoLetterhead(combined, setup, letterheadSections, MEGA_PLUTO_LEADING_LOGO_PAGES)
     }
+    if (contentsStartIndex !== undefined) await drawPackagePageNumbers(combined, contentsStartIndex)
 
     // -------------------------------------------------
     // SAVE COMPLETE BID PACKAGE
