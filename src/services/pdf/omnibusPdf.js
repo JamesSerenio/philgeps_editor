@@ -242,6 +242,7 @@ export async function generateOmnibusPreview(project) {
         )
       : ''
 
+  const witnessMonth = companyId === 'MEGA_PLUTO' ? '______' : month
   const fullDate =
     parsedDate
       ? `${month} ${day}, ${year}`
@@ -927,7 +928,7 @@ function replaceInlineCompany({
 
         {
           text:
-            `${month} ${year}`,
+            `${witnessMonth} ${year}`,
           font: boldItalic,
         },
 
@@ -990,7 +991,7 @@ function replaceInlineCompany({
 
         {
           text:
-            `${companyId === 'MEGA_PLUTO' ? '______' : month} ${year}`,
+            `${witnessMonth} ${year}`,
           font: boldItalic,
         },
 
@@ -1059,7 +1060,7 @@ function replaceInlineCompany({
       nationality: clean(project.nationality) || (selectedProfile ? 'Filipino' : '________'),
       municipality, province,
       day: companyId === 'MEGA_PLUTO' ? '____' : day,
-      month: companyId === 'MEGA_PLUTO' ? '______' : month,
+      month: witnessMonth,
       year, fullDate, designation, numbered: variant === 'initao_lgu' })
     drawJurat(pdfDoc.getPage(pdfDoc.getPageCount() - 1))
   }

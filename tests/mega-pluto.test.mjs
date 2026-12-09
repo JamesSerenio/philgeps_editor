@@ -189,6 +189,7 @@ test('Mega Pluto has no sample contracts and uses its supplied SPA in section 20
         assert.match(text, /IN WITNESS WHEREOF.{0,100}____ day of ______ 2026/)
         assert.match(text, /December 06, 2026/)
         if (generate === generateOmnibusPreview) {
+          assert.match(text, /SUBSCRIBED AND SWORN to before me this _____ day of ______ 2026/)
           assert.match(text, /WITNESS MY HAND AND SEAL this ___ day of ______ 2026/)
         }
       } finally { URL.revokeObjectURL(declaration) }
