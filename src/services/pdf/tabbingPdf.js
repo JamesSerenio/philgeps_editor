@@ -26,6 +26,7 @@ export async function generateTabbingPreview(data = {}) {
     document.addPage(page)
   }
   const bold = await document.embedFont(StandardFonts.TimesRomanBold)
+  const regular = await document.embedFont(StandardFonts.TimesRoman)
   const office = await document.embedFont(StandardFonts.HelveticaBoldOblique)
   const white = rgb(1, 1, 1), red = rgb(1, 0, 0)
   const clean = value => String(value ?? '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim()
@@ -60,12 +61,31 @@ export async function generateTabbingPreview(data = {}) {
       erase(154, 65, 417, 14)
       draw((company.id === 'mikata' ? 'CDO Office: ' : 'Office: ') + clean(data.businessAddress), 155.59, 75.62, 412, 9.12, { font: office })
     }
-    erase(286, 177, 291, 29)
-    draw(data.procuringEntity, 287.16, 191.09, 285, 12, { maxLines: 2, color: red })
-    erase(286, 205, 291, 38)
-    draw(data.projectTitle, 287.16, 218.47, 285, 12, { maxLines: 2, color: red })
-    erase(hasReferenceNumber(data.referenceNumber) ? 286 : 34, 246, hasReferenceNumber(data.referenceNumber) ? 291 : 543, 18)
-    draw(data.referenceNumber, 287.16, 259.27, 285, 12, { color: red })
+    const headerSize = 12
+    const headerLeading = 13.8
+    const headerRows = [
+      ['NAME OF THE PROCURING ENTITY', data.procuringEntity, 191.09],
+      ['PROJECT TITLE', data.projectTitle, 218.47],
+      ...(hasReferenceNumber(data.referenceNumber) ? [['REFERENCE NUMBER', data.referenceNumber, 259.27]] : []),
+    ]
+    let nextBaseline = 191.09
+    const header = headerRows.map(([label, value, originalBaseline]) => {
+      const lines = wrapText(clean(value), bold, headerSize, 285)
+      const baseline = Math.max(originalBaseline, nextBaseline)
+      const lastBaseline = baseline + Math.max(0, lines.length - 1) * headerLeading
+      nextBaseline = lastBaseline + 18
+      return { label, lines, baseline, lastBaseline }
+    })
+    const headerShift = Math.max(0, header.at(-1).lastBaseline - 315)
+    erase(34, 177 - headerShift, 543, 141 + headerShift)
+    for (const { label, lines, baseline } of header) {
+      const y = height - baseline + headerShift
+      page.drawText(label, { x: 34.824, y, size: headerSize, font: regular })
+      page.drawText(':', { x: 251.14, y, size: headerSize, font: regular })
+      lines.forEach((line, index) => page.drawText(line, {
+        x: 287.16, y: y - index * headerLeading, size: headerSize, font: bold, color: red,
+      }))
+    }
     erase(34, 349, 532, 110)
     draw(data.projectTitle, 45, 375.72, 506, 27.6, { centered: true, maxLines: 3, leading: 35.5 })
     if (coverLabels[index]) {

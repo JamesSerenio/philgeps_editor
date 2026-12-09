@@ -46,7 +46,11 @@ test('blank/whitespace references omit complete visible PDF labels for all four 
         businessAddress: 'TEST OFFICE', submittedBy: 'TEST REPRESENTATIVE', designation: 'Authorized Representative', date: '2026-11-27', closingDate: '2026-12-03',
         municipality: 'Salay', province: 'Misamis Oriental', slccVariant: 'none',
         items: [{ id: 'radio', qty: '2', quantity: '2', unit: 'pcs', specificationLines: [{ text: 'Radio' }] }], priceValues: { radio: { price: '1000' } } }
-      const tabbing = getBidPackageDocuments({ setup, project: { closing_date: 'outdated invalid date' } })[0]
+      const longCoverTitle = bidderId === 'MEGA_PLUTO' && referenceNumber.trim()
+        ? 'TEST PROJECT TITLE MATERIALS FOR THE INSTALLATION OF ALTERNATIVE ENERGY INFRASTRUCTURE (120KW 3-PHASE HYBRID ON-GRID/OFF-GRID WITH BATTERY ENERGY STORAGE SOLAR POWER SYSTEM) at New Public Market, Barangay Lanao, Alubijid, Misamis Oriental'
+        : ''
+      const coverSetup = longCoverTitle ? { ...setup, projectTitle: longCoverTitle } : setup
+      const tabbing = getBidPackageDocuments({ setup: coverSetup, project: { closing_date: 'outdated invalid date' } })[0]
       assert.equal(tabbing.name, 'TABBING.pdf')
       const coverUrl = await tabbing.generate()
       try {
@@ -61,6 +65,16 @@ test('blank/whitespace references omit complete visible PDF labels for all four 
           }
         }
         assert.match(cover, /TEST PROJECT TITLE/)
+        if (longCoverTitle) {
+          for (const { fragments } of coverPages) {
+            const title = fragments.find(part => part.str === 'PROJECT TITLE')
+            const reference = fragments.find(part => part.str === 'REFERENCE NUMBER')
+            const lines = fragments.filter(part => part.x > 286 && part.y >= title.y - 0.1 && part.y < reference.y - 0.1)
+            assert.equal(lines.map(part => part.str).join(' '), longCoverTitle)
+            assert.ok(lines.length > 2 && lines.every(part => part.size === 12))
+            assert.ok(reference.y - lines.at(-1).y >= 17)
+          }
+        }
         assert.match(cover, /DECEMBER 3, 2026/)
         assert.doesNotMatch(cover, /DOCUMENT NOT YET AVAILABLE/)
         if (!referenceNumber.trim()) assert.doesNotMatch(cover, forbidden)
