@@ -137,6 +137,56 @@ function normalizeLine(
   }
 }
 
+function SpecificationBoldOverlay({ line, inputs }) {
+  const overlayRef = useRef(null)
+  useLayoutEffect(() => {
+    const input = inputs.current[line.id]
+    const overlay = overlayRef.current
+    if (!input || !overlay) return
+
+    function syncScroll() {
+      overlay.scrollTop = input.scrollTop
+      overlay.scrollLeft = input.scrollLeft
+    }
+    function syncLayout() {
+      const style = getComputedStyle(input)
+      Object.assign(overlay.style, {
+        top: `${input.offsetTop + input.clientTop}px`,
+        left: `${input.offsetLeft + input.clientLeft}px`,
+        width: `${input.clientWidth}px`,
+        height: `${input.clientHeight}px`,
+        padding: style.padding,
+        font: style.font,
+        lineHeight: style.lineHeight,
+        letterSpacing: style.letterSpacing,
+        textAlign: style.textAlign,
+      })
+      syncScroll()
+    }
+    syncLayout()
+    const observer = new ResizeObserver(syncLayout)
+    observer.observe(input)
+    input.addEventListener('scroll', syncScroll)
+    return () => {
+      observer.disconnect()
+      input.removeEventListener('scroll', syncScroll)
+    }
+  }, [inputs, line.id, line.text, line.alignment])
+
+  let cursor = 0
+  return (
+    <div ref={overlayRef} aria-hidden="true" className="spec-bold-overlay">
+      {line.boldRanges.map(([start, end]) => {
+        const plain = line.text.slice(cursor, start)
+        cursor = end
+        return <span key={start}>{plain}<strong>{line.text.slice(start, end)}</strong></span>
+      })}
+      {line.text.slice(cursor)}
+      {line.text.endsWith('\n') && '\u200b'}
+    </div>
+  )
+}
+
 // ==========================================
 // NORMALIZE SPECIFICATION ITEM
 // ==========================================
@@ -792,6 +842,7 @@ export default function TechnicalSpecsEditor({
                   }}
                 >
                   <textarea
+                    className={line.boldRanges?.length ? 'spec-mixed-bold' : undefined}
                     ref={(node) => {
                       if (node) {
                         inputs.current[
@@ -841,12 +892,14 @@ export default function TechnicalSpecsEditor({
 
                       resize: 'vertical',
                       textAlign: line.alignment,
+                      color: line.boldRanges?.length ? 'transparent' : inputStyle.color,
 
                       // BOLD IN EDITOR
                       fontWeight:
                         line.bold ? 700 : 400,
                     }}
                   />
+                  {Boolean(line.boldRanges?.length) && <SpecificationBoldOverlay line={line} inputs={inputs} />}
 
                   {/* ========================= */}
                   {/* BOLD ON / OFF BUTTON */}
@@ -863,7 +916,7 @@ export default function TechnicalSpecsEditor({
                       } bold for line ${lineIndex + 1}`
                     }
 
-                    aria-pressed={line.bold}
+                    aria-pressed={line.boldRanges?.length ? 'mixed' : line.bold}
 
                     title="Bold selected text, or the whole line if nothing is selected"
                     onMouseDown={event => event.preventDefault()}
@@ -889,18 +942,18 @@ export default function TechnicalSpecsEditor({
 
                       border:
                         `1px solid ${
-                          line.bold
+                          line.bold || line.boldRanges?.length
                             ? '#116547'
                             : '#c5d9cf'
                         }`,
 
                       background:
-                        line.bold
+                        line.bold || line.boldRanges?.length
                           ? '#116547'
                           : '#fff',
 
                       color:
-                        line.bold
+                        line.bold || line.boldRanges?.length
                           ? '#fff'
                           : '#11593b',
 
