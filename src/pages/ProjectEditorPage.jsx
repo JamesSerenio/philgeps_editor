@@ -1724,6 +1724,7 @@ async function handleGenerateAll(format = 'pdf') {
           project={sharedProject}
           value={technical}
           onLayoutChange={qtyUnitLayout => changeSetup({ ...setup, qtyUnitLayout })}
+          onDefaultAlignmentChange={technicalDefaultAlignment => changeSetup({ ...setup, technicalDefaultAlignment })}
           onChange={changeTechnical}
           onSave={saveTechnical}
         />

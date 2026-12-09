@@ -202,8 +202,10 @@ export default function TechnicalSpecsEditor({
   compact = false,
   project = {},
   onLayoutChange,
+  onDefaultAlignmentChange,
 }) {
   const layout = quantityUnitLayout(project.qtyUnitLayout)
+  const defaultAlignment = specificationAlignment(project.technicalDefaultAlignment)
   const [mergeFrom, setMergeFrom] = useState('1')
   const [mergeThrough, setMergeThrough] = useState('2')
   const [undoMerge, setUndoMerge] = useState(null)
@@ -290,6 +292,14 @@ export default function TechnicalSpecsEditor({
     )
   }
 
+  function alignAllItems(alignment) {
+    apply(items.map(item => ({
+      ...item,
+      specificationLines: item.specificationLines.map(line => ({ ...line, alignment })),
+    })))
+    onDefaultAlignmentChange?.(alignment)
+  }
+
   // ========================================
   // UPDATE ITEM
   // ========================================
@@ -370,6 +380,7 @@ export default function TechnicalSpecsEditor({
         ),
 
         compliance: 'COMPLY',
+        alignment: defaultAlignment,
 
         // NEW LINE STARTS NORMAL
         bold: false,
@@ -408,6 +419,7 @@ export default function TechnicalSpecsEditor({
           text: '',
           marker: '',
           compliance: 'COMPLY',
+          alignment: defaultAlignment,
           bold: false,
         },
       ]
@@ -451,6 +463,7 @@ export default function TechnicalSpecsEditor({
         text: '',
         marker,
         compliance: 'COMPLY',
+        alignment: defaultAlignment,
         bold: false,
       })
 
@@ -500,6 +513,7 @@ export default function TechnicalSpecsEditor({
             text: '',
             marker: '',
             compliance: 'COMPLY',
+            alignment: defaultAlignment,
             bold: false,
           },
         ],
@@ -536,6 +550,7 @@ export default function TechnicalSpecsEditor({
                   text: '',
                   marker: '',
                   compliance: 'COMPLY',
+                  alignment: defaultAlignment,
                   bold: false,
                 },
               ],
@@ -618,6 +633,15 @@ export default function TechnicalSpecsEditor({
           {quantityUnitLayouts.map(option => <option key={option.value} value={option.value}>{option.label}</option>)}
         </select>
       </label>}
+      <label style={labelStyle}>
+        Alignment for all items
+        <select style={inputStyle} value="" onChange={event => alignAllItems(event.target.value)}>
+          <option value="" disabled>New lines: {defaultAlignment[0].toUpperCase() + defaultAlignment.slice(1)}</option>
+          {specificationAlignments.map(value => (
+            <option key={value} value={value}>{value[0].toUpperCase() + value.slice(1)} all lines</option>
+          ))}
+        </select>
+      </label>
       {items.length > 1 && <div style={{ margin: '12px 0', padding: 10, border: '1px solid #c5d9cf', borderRadius: 6 }}>
         <strong>Merge items</strong>
         <label style={labelStyle}>From item
