@@ -16,6 +16,7 @@ import { PDFDocument, StandardFonts } from 'pdf-lib'
 import { section, sectionMarker } from './wordHelpers'
 import { complianceText } from './wordContent'
 import { groupTechnicalItems, specificationAlignment } from '../../lib/technicalSpecs'
+import { wrapBoldSpecification } from '../../lib/specificationBold'
 import { formatBidDate } from '../../lib/bidFormData'
 import { quantityUnitLayout, quantityText, quantityColumnWidths } from '../../lib/quantityUnitLayout'
 
@@ -221,8 +222,14 @@ function segmentRows(segment, widths, layout) {
         : ''
     children.push(
       cell(
-        para(mark + fragment.lines.join('\n'), {
+        para('', {
           bold: fragment.bold,
+          children: fragment.lines.flatMap((line, index) => {
+            const parts = typeof line === 'string' ? [{ text: line, bold: fragment.bold }] : line.runs
+            const runs = index === 0 && mark ? [{ text: mark, bold: fragment.bold }, ...parts] : parts
+            return (runs.length ? runs : [{ text: '', bold: false }]).map((part, partIndex) =>
+              run(part.text, 10, part.bold, { break: index && !partIndex ? 1 : undefined }))
+          }),
           align: fragment.alignment === 'justify' ? AlignmentType.JUSTIFIED : fragment.alignment,
           before: 5,
           after: 5,
@@ -383,7 +390,10 @@ export async function technicalWord({ setup = {}, technical = [], sectionNumber 
         bold: row.bold === true,
         alignment: specificationAlignment(row.alignment),
         compliance: row.compliance == null ? 'COMPLY' : String(row.compliance),
-        lines: wrap(
+        lines: row.boldRanges?.length
+          ? wrapBoldSpecification({ ...row, text }, columns[1] - (marker ? 27 : 13), (value, isBold) =>
+            (isBold ? bold : regular).widthOfTextAtSize(value, 10))
+          : wrap(
           text,
           row.bold === true ? bold : regular,
           10,

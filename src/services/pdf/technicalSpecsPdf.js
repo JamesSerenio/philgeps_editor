@@ -600,6 +600,7 @@ function normalizeItems(items) {
 
         // BOLD FROM THE EDITOR
         bold: row.bold === true,
+        boldRanges: row.boldRanges,
         alignment: specificationAlignment(row.alignment),
       }
     })
@@ -1050,14 +1051,29 @@ async function makePdf(
         // ==================================
 
         fragment.lines.forEach(
-          ({ text, last }, j) => {
+          ({ text, last, runs }, j) => {
             const font = fragment.bold ? bold : regular
             const left = COL[1] + indent
             const width = COL[2] - 7 - left
             const top = rowTop + PAD + j * LEADING
-            const slack = Math.max(0, width - font.widthOfTextAtSize(text, 10))
+            const fontFor = run => run.bold ? bold : regular
+            const textWidth = runs
+              ? runs.reduce((total, run) => total + fontFor(run).widthOfTextAtSize(run.text, 10), 0)
+              : font.widthOfTextAtSize(text, 10)
+            const slack = Math.max(0, width - textWidth)
             const words = text.split(' ')
-            if (fragment.alignment === 'justify' && !last && words.length > 1) {
+            if (runs) {
+              const offset = fragment.alignment === 'right' ? slack : fragment.alignment === 'center' ? slack / 2 : 0
+              const extra = fragment.alignment === 'justify' && !last && words.length > 1 ? slack / (words.length - 1) : 0
+              let x = left + offset
+              for (const run of runs) {
+                const parts = extra ? run.text.split(/( )/) : [run.text]
+                for (const part of parts) {
+                  if (part.trim()) page.drawText(part, { x, y: H - top - 10, font: fontFor(run), size: 10, color: INK })
+                  x += fontFor(run).widthOfTextAtSize(part, 10) + (part === ' ' ? extra : 0)
+                }
+              }
+            } else if (fragment.alignment === 'justify' && !last && words.length > 1) {
               const gap = font.widthOfTextAtSize(' ', 10) + slack / (words.length - 1)
               let x = left
               for (const word of words) {
@@ -1189,9 +1205,13 @@ async function makePdf(
   for (const item of items) {
     // Use correct font while wrapping.
     for (const row of item.rows) {
-      row.lines = pdfText(row.text).split('\n').flatMap(paragraph => {
+      const availableWidth = COL[2] - COL[1] - (row.marker ? 27 : 13)
+      row.lines = row.boldRanges?.length
+        ? wrapBoldSpecification(row, availableWidth, (text, isBold) =>
+          (isBold ? bold : regular).widthOfTextAtSize(text, 10), pdfText)
+        : pdfText(row.text).split('\n').flatMap(paragraph => {
         const lines = wrap(paragraph, row.bold ? bold : regular, 10,
-          COL[2] - COL[1] - (row.marker ? 27 : 13))
+          availableWidth)
         return lines.map((text, index) => ({ text, last: index === lines.length - 1 }))
       })
     }
@@ -1563,3 +1583,4 @@ export async function generateTechnicalSpecsPreview(
   )
 }
 import { groupTechnicalItems, specificationAlignment } from '../../lib/technicalSpecs'
+import { wrapBoldSpecification } from '../../lib/specificationBold'

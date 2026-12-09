@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import test from 'node:test'
 import { mergeTechnicalItems, groupTechnicalItems } from '../src/lib/technicalSpecs.js'
 import { summaryRows } from '../src/lib/summaryPrices.js'
+import { editSpecificationText, toggleSpecificationBold } from '../src/lib/specificationBold.js'
 import { createServer } from 'vite'
 import { PDFDocument } from 'pdf-lib'
 
@@ -82,7 +83,13 @@ test('merged specifications and compliance survive persistence and PDF generatio
 
     const singleItem = { ...items[0], mergedCompliance: true, sharedCompliance: 'COMPLY', specificationLines: [
       ...items[0].specificationLines,
-      { id: 'added', text: 'Install with concrete pedestal', compliance: 'NOT COMPLY', alignment: 'right' },
+      {
+        id: 'added', compliance: 'NOT COMPLY', alignment: 'right',
+        ...editSpecificationText({
+          text: 'SPECIFICATIONS:\nInstall with concrete pedestal',
+          ...toggleSpecificationBold({ text: 'SPECIFICATIONS:\nInstall with concrete pedestal' }, 0, 15),
+        }, 'SPECIFICATIONS:\nInstall with concrete pedestal.'),
+      },
     ] }
     for (const shared of [true, false]) {
       const technical = copyEditorItems([{ ...singleItem, mergedCompliance: shared }], 'technical_specs')
@@ -91,8 +98,11 @@ test('merged specifications and compliance survive persistence and PDF generatio
       try {
         const fragments = (await (await (await task.promise).getPage(1)).getTextContent()).items
         const content = fragments.map(item => item.str)
-        const aligned = fragments.find(item => item.str === 'Install with concrete pedestal')
+        const aligned = fragments.find(item => item.str === 'Install with concrete pedestal.')
         const left = fragments.find(item => item.str === 'Base radio')
+        const heading = fragments.find(item => item.str === 'SPECIFICATIONS:')
+        assert.equal(heading.fontName, left.fontName)
+        assert.notEqual(heading.fontName, aligned.fontName)
         assert.ok(aligned.transform[4] > left.transform[4] + 30)
         assert.equal(content.filter(value => value === 'COMPLY').length, 1)
         assert.equal(content.includes('NOT COMPLY'), !shared)

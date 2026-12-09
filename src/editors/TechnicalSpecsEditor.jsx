@@ -8,6 +8,7 @@ import {
 } from 'react'
 import { quantityUnitLayout, quantityUnitLayouts } from '../lib/quantityUnitLayout'
 import { mergeTechnicalItems, specificationAlignment, specificationAlignments } from '../lib/technicalSpecs'
+import { editSpecificationText, toggleSpecificationBold } from '../lib/specificationBold'
 
 // ==========================================
 // AVAILABLE SYMBOLS
@@ -819,10 +820,7 @@ export default function TechnicalSpecsEditor({
                       updateLine(
                         itemIndex,
                         lineIndex,
-                        {
-                          text:
-                            event.target.value,
-                        }
+                        editSpecificationText(line, event.target.value)
                       )
                     }
 
@@ -867,21 +865,16 @@ export default function TechnicalSpecsEditor({
 
                     aria-pressed={line.bold}
 
-                    title={
-                      line.bold
-                        ? 'Bold ON - click to turn off'
-                        : 'Bold OFF - click to turn on'
-                    }
-
-                    onClick={() =>
+                    title="Bold selected text, or the whole line if nothing is selected"
+                    onMouseDown={event => event.preventDefault()}
+                    onClick={() => {
+                      const input = inputs.current[line.id]
                       updateLine(
                         itemIndex,
                         lineIndex,
-                        {
-                          bold: !line.bold,
-                        }
+                        toggleSpecificationBold(line, input?.selectionStart, input?.selectionEnd)
                       )
-                    }
+                    }}
 
                     style={{
                       position: 'absolute',
