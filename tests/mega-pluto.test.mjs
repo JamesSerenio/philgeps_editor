@@ -41,9 +41,9 @@ test('Mega Pluto manpower uses its default roster and honors saved entries', asy
   }
 })
 
-test('all 21 converted Mega Pluto templates preserve source geometry and hashes', () => {
+test('all 20 converted Mega Pluto templates preserve source geometry and hashes', () => {
   const audit = JSON.parse(fs.readFileSync('docs/mega-pluto-template-conversion.json', 'utf8'))
-  assert.equal(audit.length, 21)
+  assert.equal(audit.length, 20)
   for (const entry of audit) {
     assert.equal(hash(entry.source), entry.sourceSha256)
     assert.equal(hash(entry.output), entry.sha256)

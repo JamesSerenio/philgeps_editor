@@ -9,7 +9,8 @@ import {
 import { fillBuiltechTable } from './builtechDataPdf'
 import { PDFDocument, StandardFonts, rgb } from 'pdf-lib'
 import { formatLongDate } from '../../lib/documentSetup'
-import { megaPlutoNfccDefaults, nfccDefaults } from '../../lib/nfccDefaults'
+import { nfccDefaults } from '../../lib/nfccDefaults'
+import { fillMegaPlutoNfcc } from './megaPlutoNfccPdf'
 import { clean } from './pdfHelpers'
 
 // ==========================================
@@ -71,32 +72,11 @@ async function drawComputedNfccRow(pdfDoc, project) {
     fallback.outstandingContracts
   )
 
-  const rawMultiplier =
-    company.id === 'MEGA_PLUTO'
-      ? (
-          financials.multiplier ??
-          nfcc.multiplier ??
-          project?.multiplier ??
-          15
-        )
-      : 15
-
-  const multiplier = Number(rawMultiplier)
-
-  if (
-    !Number.isFinite(multiplier) ||
-    multiplier <= 0
-  ) {
-    throw new Error(
-      'NFCC multiplier must be a positive number.'
-    )
-  }
-
   const computed =
     assets !== null &&
     liabilities !== null &&
     outstanding !== null
-      ? (assets - liabilities) * multiplier - outstanding
+      ? (assets - liabilities) * 15 - outstanding
       : null
 
   // ======================================
@@ -200,15 +180,6 @@ async function drawComputedNfccRow(pdfDoc, project) {
 // ==========================================
 
 export async function generateNfccPreview(project) {
-  if (getBidderCompany(project).id === 'MEGA_PLUTO') {
-    const financials = { ...project.financials }
-    for (const [key, fallback] of Object.entries(megaPlutoNfccDefaults)) {
-      const amount = financials[key] ?? project.nfcc?.[key]
-      financials[key] = String(amount ?? '').trim() ? amount : fallback
-    }
-    project = { ...project, financials }
-  }
-
   const response = await fetchAsset(
     getTemplatePath('NFCC_Template.pdf', project)
   )
@@ -223,6 +194,10 @@ export async function generateNfccPreview(project) {
 
   if (!pdfDoc.getPageCount()) {
     throw new Error('NFCC_Template.pdf has no pages.')
+  }
+  if (getBidderCompany(project).id === 'MEGA_PLUTO') {
+    await fillMegaPlutoNfcc(pdfDoc, project)
+    return URL.createObjectURL(new Blob([await pdfDoc.save()], { type: 'application/pdf' }))
   }
 
   const page = pdfDoc.getPage(0)

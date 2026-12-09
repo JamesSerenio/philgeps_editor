@@ -31,15 +31,24 @@ test('NFCC Less Value updates the visible deduction and subtracts from computed 
     ]) {
       const url = await generateNfccPreview({
         bidderId: 'mega-pluto', projectTitle: 'TEST PROJECT', referenceNumber: 'TEST',
+        procuringEntity: 'TEST ENTITY', date: '2026-12-09',
         financials: { outstandingContracts: less },
       })
       try {
-        const fragments = (await readPdfLayout(url, 'NFCC')).flatMap(page => page.fragments.map(part => part.str))
-        for (const amount of ['907,840.00', '175.00', '907,665.00', '13,614,975.00', displayed]) {
-          assert.ok(fragments.includes(amount), amount)
+        const [page] = await readPdfLayout(url, 'NFCC')
+        const text = page.fragments.map(part => part.str).join(' ')
+        for (const amount of ['1,107,562.00', '907,840.00', '500,175.00', '175.00', '607,387.00', '907,665.00']) {
+          assert.ok(text.includes(amount), amount)
         }
-        const finalRow = fragments.lastIndexOf('Computed NFCC')
-        assert.equal(fragments[finalRow + 1], computed)
+        assert.ok(text.includes(`NFCC = P13,614,975.00 – P${displayed} = P${computed}`))
+        assert.equal(text.includes('No ongoing contracts'), !less)
+        const header = page.fragments.filter(part => part.y < 225)
+        for (const label of ['DATE', 'NAME OF THE PROCURING ENTITY', 'PROJECT TITLE', 'REFERENCE NUMBER', 'CONTRACTOR', 'ADDRESS', ':']) {
+          assert.ok(header.some(part => part.str === label && part.color === '000000'), label)
+        }
+        for (const value of ['NET FINANCIAL CONTRACTING CAPACITY (NFCC)', 'TEST PROJECT', 'TEST ENTITY', 'TEST', 'December 09, 2026', 'Kihare, Tankulan, 8703 Manolo Fortich, Bukidnon, Philippines']) {
+          assert.ok(header.some(part => part.str === value && /^d[89]0000$/i.test(part.color)), value)
+        }
       } finally { URL.revokeObjectURL(url) }
     }
   } finally { globalThis.fetch = originalFetch; await server.close() }

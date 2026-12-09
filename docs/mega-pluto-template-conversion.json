@@ -56,13 +56,6 @@
     "pages": 6
   },
   {
-    "source": "public/pdf/templates/MIKATA_CORPORATION/MIKATA CORPORATION - NFCC_Template.pdf",
-    "output": "public/pdf/templates/MEGA_PLUTO/Megapluto Electrical Supply & Hardware Materials Trading - NFCC_Template.pdf",
-    "sourceSha256": "52803962106803098b58f6d7bc72b8d88312f5e0cbbe59b357e05eb66d9235a4",
-    "sha256": "610b4baa4ba52a0b017e7dbb802d2d66c2e5eb008f6abb710657fd628408d09d",
-    "pages": 1
-  },
-  {
     "source": "public/pdf/templates/MIKATA_CORPORATION/MIKATA CORPORATION - Omnibus Sworn Statement Initao.pdf",
     "output": "public/pdf/templates/MEGA_PLUTO/Megapluto Electrical Supply & Hardware Materials Trading - Omnibus Sworn Statement Initao.pdf",
     "sourceSha256": "f08f229f972779c73ebaea68f64c107751662ab82bd0760434cb04f9e62eaffa",

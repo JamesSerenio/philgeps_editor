@@ -22,6 +22,8 @@ if __name__ == '__main__':
     for source in sorted(conversion.SOURCE.rglob('*.pdf')):
         if 'SECRETARY' in source.name and 'CERTIFICATE' in source.name:
             continue  # Mega Pluto uses its supplied Special Power of Attorney.
+        if source.name.endswith(' - NFCC_Template.pdf'):
+            continue  # Mega Pluto uses its supplied NFCC computation form.
         relative = source.relative_to(conversion.SOURCE)
         target = DEST / relative.parent / source.name.replace('MIKATA CORPORATION - ', 'Megapluto Electrical Supply & Hardware Materials Trading - ', 1)
         if target.exists():
