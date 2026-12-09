@@ -57,9 +57,10 @@ test('blank/whitespace references omit complete visible PDF labels for all four 
         const coverPages = await readPdfLayout(coverUrl, 'package TABBING')
         const cover = coverPages.flatMap(page => page.fragments.map(part => part.str)).join(' ')
         const labels = [['TECHNICAL', 'ORIGINAL COPY'], ['TECHNICAL', 'COPY 1'], ['TECHNICAL', 'COPY 2'], ['FINANCIAL', 'COPY 1'], ['FINANCIAL', 'COPY 2'], ['FINANCIAL', 'ORIGINAL COPY'], ['TECHNICAL', 'ENVELOPE'], ['FINANCIAL', 'ENVELOPE']]
+        const coverOffset = longCoverTitle ? coverPages[0].height - 843.12 : 0
         for (const [index, pair] of labels.entries()) {
           for (const [line, label] of pair.entries()) {
-            const fragment = coverPages[index].fragments.find(part => part.str === label && Math.abs(part.y - (line ? 610.13 : 565.13)) < 1)
+            const fragment = coverPages[index].fragments.find(part => part.str === label && Math.abs(part.y - (line ? 610.13 : 565.13) - coverOffset) < 1)
             assert.ok(fragment, 'Missing aligned cover label: ' + label)
             assert.ok(Math.abs(fragment.x + fragment.width / 2 - 296) < 1, 'Cover label must be centered')
           }
@@ -73,6 +74,12 @@ test('blank/whitespace references omit complete visible PDF labels for all four 
             assert.equal(lines.map(part => part.str).join(' '), longCoverTitle)
             assert.ok(lines.length > 2 && lines.every(part => part.size === 12))
             assert.ok(reference.y - lines.at(-1).y >= 17)
+            const coverTitle = fragments.filter(part => part.y >= 375.5 && part.y < 455 + coverOffset)
+            assert.equal(coverTitle.map(part => part.str).join(' '), longCoverTitle)
+            assert.ok(coverTitle.length > 3 && coverTitle.every(part => Math.abs(part.size - 27.6) < 0.01))
+            for (let index = 1; index < coverTitle.length; index++) {
+              assert.ok(Math.abs(coverTitle[index].y - coverTitle[index - 1].y - 35.5) < 0.1)
+            }
           }
         }
         assert.match(cover, /DECEMBER 3, 2026/)

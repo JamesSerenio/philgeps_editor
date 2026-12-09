@@ -20,16 +20,34 @@ export async function generateTabbingPreview(data = {}) {
   if (!response.ok) throw new Error('Unable to load TABBING.pdf.')
   const template = await PDFDocument.load(await response.arrayBuffer())
   const document = await PDFDocument.create()
+  const bold = await document.embedFont(StandardFonts.TimesRomanBold)
+  const clean = value => String(value ?? '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim()
+  const coverTitleSize = 27.6
+  const coverTitleLeading = 35.5
+  const coverTitleLines = wrapText(clean(data.projectTitle), bold, coverTitleSize, 506)
+  const extraTitleSpace = Math.max(0, coverTitleLines.length - 3) * coverTitleLeading
   // Page 3 has the consistent centered layout used by every envelope cover.
   for (let index = 0; index < template.getPageCount(); index++) {
-    const [page] = await document.copyPages(template, [index < 8 ? 2 : index])
-    document.addPage(page)
+    const sourceIndex = index < 8 ? 2 : index
+    if (extraTitleSpace) {
+      const source = template.getPage(sourceIndex)
+      const { width, height } = source.getSize()
+      const cut = height - 490
+      const [upper, lower] = await document.embedPages([source, source], [
+        { left: 0, bottom: cut, right: width, top: height },
+        { left: 0, bottom: 0, right: width, top: cut },
+      ])
+      const page = document.addPage([width, height + extraTitleSpace])
+      page.drawPage(upper, { x: 0, y: cut + extraTitleSpace })
+      page.drawPage(lower, { x: 0, y: 0 })
+    } else {
+      const [page] = await document.copyPages(template, [sourceIndex])
+      document.addPage(page)
+    }
   }
-  const bold = await document.embedFont(StandardFonts.TimesRomanBold)
   const regular = await document.embedFont(StandardFonts.TimesRoman)
   const office = await document.embedFont(StandardFonts.HelveticaBoldOblique)
   const white = rgb(1, 1, 1), red = rgb(1, 0, 0)
-  const clean = value => String(value ?? '').replace(/[\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim()
   const company = getBidderCompany(data)
   const logo = company.id === 'mikata' ? null : await getBidderLogo(data)
   const coverLabels = [
@@ -87,11 +105,15 @@ export async function generateTabbingPreview(data = {}) {
       }))
     }
     erase(34, 349, 532, 110)
-    draw(data.projectTitle, 45, 375.72, 506, 27.6, { centered: true, maxLines: 3, leading: 35.5 })
+    coverTitleLines.forEach((line, lineIndex) => page.drawText(line, {
+      x: 45 + (506 - bold.widthOfTextAtSize(line, coverTitleSize)) / 2,
+      y: height - 375.72 - lineIndex * coverTitleLeading,
+      size: coverTitleSize, font: bold,
+    }))
     if (coverLabels[index]) {
       // Repaint the label box so every copy has identical borders and spacing.
-      const box = { x: 92, top: 517, width: 408, height: 110 }
-      erase(88, 513, 417, 119)
+      const box = { x: 92, top: 517 + extraTitleSpace, width: 408, height: 110 }
+      erase(88, 513 + extraTitleSpace, 417, 119)
       for (let strip = 0; strip < box.height; strip++) {
         const shade = 0.94 - 0.19 * strip / (box.height - 1)
         page.drawRectangle({ x: box.x, y: height - box.top - strip - 1, width: box.width, height: 1,
@@ -99,13 +121,13 @@ export async function generateTabbingPreview(data = {}) {
       }
       page.drawRectangle({ x: box.x, y: height - box.top - box.height, width: box.width, height: box.height,
         borderColor: rgb(0, 0, 0), borderWidth: 0.6 })
-      draw(coverLabels[index][0], box.x + 8, 565.13, box.width - 16, 36, { centered: true })
-      draw(coverLabels[index][1], box.x + 8, 610.13, box.width - 16, 36, { centered: true })
+      draw(coverLabels[index][0], box.x + 8, 565.13 + extraTitleSpace, box.width - 16, 36, { centered: true })
+      draw(coverLabels[index][1], box.x + 8, 610.13 + extraTitleSpace, box.width - 16, 36, { centered: true })
     }
-    erase(34, 721, 532, 54)
-    draw(data.procuringEntity, 45, 737.98, 506, 19.92, { centered: true, maxLines: 2, leading: 23.27 })
-    erase(34, 810, 532, 31)
-    draw(deadline, 34, 828.24, 532, 19.92, { centered: true, color: red })
+    erase(34, 721 + extraTitleSpace, 532, 54)
+    draw(data.procuringEntity, 45, 737.98 + extraTitleSpace, 506, 19.92, { centered: true, maxLines: 2, leading: 23.27 })
+    erase(34, 810 + extraTitleSpace, 532, 31)
+    draw(deadline, 34, 828.24 + extraTitleSpace, 532, 19.92, { centered: true, color: red })
   }
   return URL.createObjectURL(new Blob([await document.save()], { type: 'application/pdf' }))
 }
