@@ -14,9 +14,9 @@ const builtechManpower = [
 const megaPlutoManpower = [
   'Engr. Patrick June Y. Dedel|Project Manager',
   'Patrick Marco P. Dedel|Assistant Project Manager',
-  'Chrisostomo Alesna|Technician',
-  'Estiban Alesna|Technician',
-  'Jay Are Hablos|Technician',
+  'Janmark Cleopas|Technician',
+  'Aldwin Dipasupil|Technician',
+  'Jose Ramos|Technician',
 ].join('\n')
 
 // Builtech has its own staff roster; saved custom rosters take precedence.

@@ -15,15 +15,15 @@ after(() => server.close())
 const assets = await server.ssrLoadModule('/src/lib/bidderAssets.js')
 const hash = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex')
 
-test('Mega Pluto manpower defaults to the Mikata roster and honors saved entries', async () => {
+test('Mega Pluto manpower uses its default roster and honors saved entries', async () => {
   const { fillBuiltechTable } = await server.ssrLoadModule('/src/services/pdf/builtechDataPdf.js')
   const { getDocument } = await import('pdfjs-dist/legacy/build/pdf.mjs')
   const roster = [
     'Engr. Patrick June Y. Dedel', 'Project Manager',
     'Patrick Marco P. Dedel', 'Assistant Project Manager',
-    'Chrisostomo Alesna', 'Technician',
-    'Estiban Alesna', 'Technician',
-    'Jay Are Hablos', 'Technician',
+    'Janmark Cleopas', 'Technician',
+    'Aldwin Dipasupil', 'Technician',
+    'Jose Ramos', 'Technician',
   ]
   for (const manpower of [undefined, 'Custom Person|Custom Position']) {
     const document = await PDFDocument.create()
